@@ -46,7 +46,7 @@ fun attemptAutoSignIn(
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        "DISABLED_FOR_BUILD"
     } catch (_: Exception) {
         onUnauthenticated()
         return
