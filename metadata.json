@@ -1,0 +1,6 @@
+{
+  "name": "ChitChat",
+  "description": "Real-time messaging app with instant chats, groups, status updates, and call logs powered by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

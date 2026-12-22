@@ -1,0 +1,512 @@
+package com.example.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.AddIcCall
+import androidx.compose.material.icons.rounded.AddComment
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.R
+import com.example.auth.signOutUser
+import com.example.data.CallType
+import com.example.data.ChatRepository
+import com.example.data.MainTab
+import com.example.data.PublicProfile
+import com.example.data.UiState
+import com.example.ui.components.EmptyStatePanel
+import com.example.ui.components.UserAvatar
+import com.example.ui.screens.ActiveCallDialog
+import com.example.ui.screens.CallsTab
+import com.example.ui.screens.ChatThreadScreen
+import com.example.ui.screens.ChatsTab
+import com.example.ui.screens.NewChatSheet
+import com.example.ui.screens.ProfileSettingsScreen
+import com.example.ui.screens.UpdatesTab
+import com.example.ui.theme.ChitChatThemeExtras
+import com.example.viewmodel.ChitChatViewModel
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestore
+
+@Composable
+fun ChitChatApp(
+    currentUser: FirebaseUser,
+    onSignedOut: () -> Unit
+) {
+    val uid = currentUser.uid
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val viewModel: ChitChatViewModel = viewModel(
+        key = uid,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                ChitChatViewModel(
+                    repository = ChatRepository(db),
+                    currentUserId = uid,
+                    firebaseUser = currentUser
+                )
+            }
+        }
+    )
+
+    val myPrivateState by viewModel.myPrivateProfile.collectAsStateWithLifecycle()
+    val directoryState by viewModel.directoryProfiles.collectAsStateWithLifecycle()
+    val filteredChatsState by viewModel.filteredChatsState.collectAsStateWithLifecycle()
+    val totalUnread by viewModel.totalUnreadCount.collectAsStateWithLifecycle()
+    val selectedChat by viewModel.selectedChat.collectAsStateWithLifecycle()
+    val activeMessagesState by viewModel.activeMessagesState.collectAsStateWithLifecycle()
+    val statusesState by viewModel.statusesState.collectAsStateWithLifecycle()
+    val callsState by viewModel.callsState.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val chatFilter by viewModel.chatFilter.collectAsStateWithLifecycle()
+    val replyingTo by viewModel.replyingToMessage.collectAsStateWithLifecycle()
+    val editingMessage by viewModel.editingMessage.collectAsStateWithLifecycle()
+    val activeCall by viewModel.activeCall.collectAsStateWithLifecycle()
+    val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+
+    var currentTab by remember { mutableStateOf(MainTab.CHATS) }
+    var showNewChatSheet by remember { mutableStateOf(false) }
+    var showCreateStatusSheet by remember { mutableStateOf(false) }
+    var showProfileScreen by remember { mutableStateOf(false) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.snackbarMessage.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    val myPrivate = (myPrivateState as? UiState.Success)?.data
+    val directory = (directoryState as? UiState.Success)?.data ?: emptyList()
+    val myPublic = directory.firstOrNull { it.userId == uid } ?: PublicProfile(
+        userId = uid,
+        displayName = myPrivate?.displayName ?: currentUser.displayName ?: "You",
+        about = myPrivate?.about ?: "Hey there! I am using ChitChat.",
+        avatarColor = myPrivate?.avatarColor ?: "#008069",
+        photoUrl = myPrivate?.photoUrl ?: currentUser.photoUrl?.toString(),
+        discoverable = true,
+        online = true
+    )
+
+    if (showProfileScreen) {
+        ProfileSettingsScreen(
+            profile = myPrivate,
+            fallbackEmail = currentUser.email,
+            fallbackPhoto = currentUser.photoUrl?.toString(),
+            fallbackName = currentUser.displayName ?: "ChitChat User",
+            isBusy = isBusy,
+            onBack = { showProfileScreen = false },
+            onSave = { name, about, color ->
+                viewModel.saveProfile(name, about, color) { showProfileScreen = false }
+            },
+            onSignOut = {
+                val cm = CredentialManager.create(context)
+                signOutUser(cm, scope, onSignOutComplete = onSignedOut)
+            }
+        )
+    } else {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isExpanded = maxWidth >= 840.dp
+            val useRail = maxWidth >= 600.dp
+
+            // On compact screens, open ChatThreadScreen full-screen
+            val openChat = selectedChat
+            if (!isExpanded && openChat != null) {
+                ChatThreadScreen(
+                    chat = openChat,
+                    messagesState = activeMessagesState,
+                    currentUserId = uid,
+                    replyingTo = replyingTo,
+                    editingMessage = editingMessage,
+                    showBackButton = true,
+                    onBack = { viewModel.closeChat() },
+                    onSendOrEdit = { viewModel.sendOrEditMessage(it) },
+                    onCancelContext = {
+                        viewModel.setReplyingTo(null)
+                        viewModel.setEditingMessage(null)
+                    },
+                    onStartReply = { viewModel.setReplyingTo(it) },
+                    onStartEdit = { viewModel.setEditingMessage(it) },
+                    onReact = { msg, emoji -> viewModel.reactToMessage(msg, emoji) },
+                    onDeleteMessage = { viewModel.deleteMessage(it) },
+                    onMarkRead = { c, msgs -> viewModel.markActiveChatRead(c, msgs) },
+                    onStartCall = { type ->
+                        viewModel.startCallPreview(
+                            peerId = openChat.peerIdFor(uid),
+                            peerName = openChat.titleFor(uid),
+                            peerAvatarColor = openChat.avatarColorFor(uid),
+                            callType = type,
+                            chatId = openChat.id
+                        )
+                    },
+                    onNotify = { msg ->
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                )
+            } else {
+                val ext = ChitChatThemeExtras.colors
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (useRail) {
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxHeight()
+                        ) {
+                            Spacer(Modifier.statusBarsPadding())
+                            IconButton(
+                                onClick = { showProfileScreen = true },
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            ) {
+                                UserAvatar(
+                                    name = myPublic.displayName,
+                                    colorHex = myPublic.avatarColor,
+                                    photoUrl = myPublic.photoUrl,
+                                    size = 36.dp
+                                )
+                            }
+                            Spacer(Modifier.padding(vertical = 6.dp))
+                            MainTab.entries.forEach { tab ->
+                                val selected = tab == currentTab
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { currentTab = tab },
+                                    icon = { TabIcon(tab, selected, totalUnread) },
+                                    label = { Text(tab.label) },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedIconColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
+                        }
+                        VerticalDivider(thickness = 0.5.dp, color = ext.subtleDivider)
+                    }
+
+                    Scaffold(
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        contentWindowInsets = WindowInsets.navigationBars,
+                        topBar = {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.background)
+                                    .statusBarsPadding()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (currentTab == MainTab.CHATS) "ChitChat" else currentTab.label,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = if (currentTab == MainTab.CHATS) ext.headerBrand
+                                        else MaterialTheme.colorScheme.onBackground,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (!useRail) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clickable { showProfileScreen = true }
+                                                .testTag("profile_avatar_button"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            UserAvatar(
+                                                name = myPublic.displayName,
+                                                colorHex = myPublic.avatarColor,
+                                                photoUrl = myPublic.photoUrl,
+                                                size = 36.dp
+                                            )
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(thickness = 0.5.dp, color = ext.subtleDivider)
+                            }
+                        },
+                        bottomBar = {
+                            if (!useRail) {
+                                NavigationBar(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 2.dp
+                                ) {
+                                    MainTab.entries.forEach { tab ->
+                                        val selected = tab == currentTab
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = { currentTab = tab },
+                                            icon = { TabIcon(tab, selected, totalUnread) },
+                                            label = {
+                                                Text(
+                                                    text = tab.label,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                selectedTextColor = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        floatingActionButton = {
+                            FloatingActionButton(
+                                onClick = {
+                                    when (currentTab) {
+                                        MainTab.CHATS -> showNewChatSheet = true
+                                        MainTab.UPDATES -> showCreateStatusSheet = true
+                                        MainTab.CALLS -> showNewChatSheet = true
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.testTag("primary_fab")
+                            ) {
+                                Icon(
+                                    imageVector = when (currentTab) {
+                                        MainTab.CHATS -> Icons.Rounded.AddComment
+                                        MainTab.UPDATES -> Icons.Rounded.Edit
+                                        MainTab.CALLS -> Icons.Rounded.AddIcCall
+                                    },
+                                    contentDescription = when (currentTab) {
+                                        MainTab.CHATS -> "New chat"
+                                        MainTab.UPDATES -> "Post status"
+                                        MainTab.CALLS -> "New call"
+                                    }
+                                )
+                            }
+                        },
+                        modifier = if (isExpanded) Modifier.width(380.dp) else Modifier.fillMaxSize()
+                    ) { innerPadding ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            when (currentTab) {
+                                MainTab.CHATS -> ChatsTab(
+                                    chatsState = filteredChatsState,
+                                    currentUserId = uid,
+                                    selectedChatId = selectedChat?.id,
+                                    searchQuery = searchQuery,
+                                    activeFilter = chatFilter,
+                                    onSearchChange = { viewModel.updateSearchQuery(it) },
+                                    onFilterChange = { viewModel.setChatFilter(it) },
+                                    onChatClick = { viewModel.openChat(it.id) },
+                                    onNewChatClick = { showNewChatSheet = true },
+                                    onSelfChatClick = { viewModel.startSelfChat() }
+                                )
+
+                                MainTab.UPDATES -> UpdatesTab(
+                                    statusesState = statusesState,
+                                    myProfile = myPublic,
+                                    currentUserId = uid,
+                                    showCreateSheet = showCreateStatusSheet,
+                                    onDismissCreateSheet = { showCreateStatusSheet = false },
+                                    onOpenCreateSheet = { showCreateStatusSheet = true },
+                                    onPostStatus = { caption, style -> viewModel.postStatus(caption, style) },
+                                    onMarkViewed = { viewModel.markStatusViewed(it) },
+                                    onDeleteStatus = { viewModel.deleteStatus(it) }
+                                )
+
+                                MainTab.CALLS -> CallsTab(
+                                    callsState = callsState,
+                                    contacts = directory,
+                                    currentUserId = uid,
+                                    onCallContact = { peer, type ->
+                                        viewModel.startCallPreview(peer.userId, peer.displayName, peer.avatarColor, type)
+                                    },
+                                    onRedial = { log ->
+                                        viewModel.startCallPreview(
+                                            log.peerId,
+                                            log.peerName,
+                                            log.peerAvatarColor,
+                                            CallType.safeValueOf(log.callType)
+                                        )
+                                    },
+                                    onDeleteLog = { viewModel.deleteCallLog(it) }
+                                )
+                            }
+                        }
+                    }
+
+                    // Expanded / Tablet detail pane
+                    if (isExpanded) {
+                        VerticalDivider(thickness = 0.5.dp, color = ext.subtleDivider)
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            if (openChat != null) {
+                                ChatThreadScreen(
+                                    chat = openChat,
+                                    messagesState = activeMessagesState,
+                                    currentUserId = uid,
+                                    replyingTo = replyingTo,
+                                    editingMessage = editingMessage,
+                                    showBackButton = false,
+                                    onBack = {},
+                                    onSendOrEdit = { viewModel.sendOrEditMessage(it) },
+                                    onCancelContext = {
+                                        viewModel.setReplyingTo(null)
+                                        viewModel.setEditingMessage(null)
+                                    },
+                                    onStartReply = { viewModel.setReplyingTo(it) },
+                                    onStartEdit = { viewModel.setEditingMessage(it) },
+                                    onReact = { msg, emoji -> viewModel.reactToMessage(msg, emoji) },
+                                    onDeleteMessage = { viewModel.deleteMessage(it) },
+                                    onMarkRead = { c, msgs -> viewModel.markActiveChatRead(c, msgs) },
+                                    onStartCall = { type ->
+                                        viewModel.startCallPreview(
+                                            peerId = openChat.peerIdFor(uid),
+                                            peerName = openChat.titleFor(uid),
+                                            peerAvatarColor = openChat.avatarColorFor(uid),
+                                            callType = type,
+                                            chatId = openChat.id
+                                        )
+                                    },
+                                    onNotify = {}
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(ext.chatBackground),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    EmptyStatePanel(
+                                        icon = Icons.Outlined.ChatBubbleOutline,
+                                        title = "ChitChat on large screen",
+                                        subtitle = "Select a conversation from the left or tap the chat button to start messaging."
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showNewChatSheet) {
+        NewChatSheet(
+            directory = directory,
+            currentUserId = uid,
+            isBusy = isBusy,
+            onDismiss = { showNewChatSheet = false },
+            onSelectPeer = { peer ->
+                showNewChatSheet = false
+                viewModel.startDirectChat(peer) { currentTab = MainTab.CHATS }
+            },
+            onSelectSelf = {
+                showNewChatSheet = false
+                viewModel.startSelfChat { currentTab = MainTab.CHATS }
+            },
+            onCreateGroup = { title, members ->
+                showNewChatSheet = false
+                viewModel.createGroup(title, members) { currentTab = MainTab.CHATS }
+            }
+        )
+    }
+
+    val call = activeCall
+    if (call != null) {
+        ActiveCallDialog(
+            session = call,
+            onToggleMute = { viewModel.toggleCallMute() },
+            onToggleSpeaker = { viewModel.toggleCallSpeaker() },
+            onEndCall = { viewModel.endActiveCall() }
+        )
+    }
+}
+
+@Composable
+private fun TabIcon(tab: MainTab, selected: Boolean, unreadCount: Int) {
+    val icon = when (tab) {
+        MainTab.CHATS -> if (selected) Icons.Rounded.ChatBubble else Icons.Outlined.ChatBubbleOutline
+        MainTab.UPDATES -> if (selected) Icons.Rounded.AutoAwesome else Icons.Outlined.AutoAwesome
+        MainTab.CALLS -> if (selected) Icons.Rounded.Call else Icons.Outlined.Call
+    }
+    if (tab == MainTab.CHATS && unreadCount > 0) {
+        BadgedBox(
+            badge = {
+                Badge(
+                    containerColor = ChitChatThemeExtras.colors.unreadBadge,
+                    contentColor = androidx.compose.ui.graphics.Color.White
+                ) {
+                    Text(if (unreadCount > 99) "99+" else unreadCount.toString())
+                }
+            }
+        ) {
+            Icon(imageVector = icon, contentDescription = tab.label)
+        }
+    } else {
+        Icon(imageVector = icon, contentDescription = tab.label)
+    }
+}

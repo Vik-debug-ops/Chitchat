@@ -1,0 +1,816 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.data.CallType
+import com.example.data.Chat
+import com.example.data.Message
+import com.example.data.MessageType
+import com.example.data.UiState
+import com.example.ui.components.CenteredLoadingPanel
+import com.example.ui.components.ErrorBannerPanel
+import com.example.ui.components.MessageReadTicks
+import com.example.ui.components.UserAvatar
+import com.example.ui.components.formatDayHeader
+import com.example.ui.components.formatMessageTime
+import com.example.ui.components.sameCalendarDay
+import com.example.ui.theme.ChitChatThemeExtras
+
+private val QuickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
+private val EmojiTrayItems = listOf(
+    "😀", "😁", "😂", "🤣", "😊", "😍", "🥰", "😎", "🤩", "🙏",
+    "👍", "👎", "👏", "🔥", "🎉", "💯", "❤️", "✨", "🤔", "😴",
+    "🙌", "💪", "🤝", "☕", "🌟", "🎶", "📸", "🚀"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatThreadScreen(
+    chat: Chat,
+    messagesState: UiState<List<Message>>,
+    currentUserId: String,
+    replyingTo: Message?,
+    editingMessage: Message?,
+    showBackButton: Boolean = true,
+    onBack: () -> Unit,
+    onSendOrEdit: (String) -> Unit,
+    onCancelContext: () -> Unit,
+    onStartReply: (Message) -> Unit,
+    onStartEdit: (Message) -> Unit,
+    onReact: (Message, String) -> Unit,
+    onDeleteMessage: (Message) -> Unit,
+    onMarkRead: (Chat, List<Message>) -> Unit,
+    onStartCall: (CallType) -> Unit,
+    onNotify: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (showBackButton) {
+        BackHandler { onBack() }
+    }
+
+    val ext = ChitChatThemeExtras.colors
+    val clipboard = LocalClipboardManager.current
+    val listState = rememberLazyListState()
+
+    var draft by remember(chat.id) { mutableStateOf("") }
+    var showEmojiTray by remember(chat.id) { mutableStateOf(false) }
+    var showSearch by remember(chat.id) { mutableStateOf(false) }
+    var searchTerm by remember(chat.id) { mutableStateOf("") }
+    var actionTarget by remember { mutableStateOf<Message?>(null) }
+
+    LaunchedEffect(editingMessage?.id) {
+        if (editingMessage != null) {
+            draft = editingMessage.text
+        }
+    }
+
+    LaunchedEffect(messagesState) {
+        if (messagesState is UiState.Success) {
+            onMarkRead(chat, messagesState.data)
+            if (messagesState.data.isNotEmpty() && searchTerm.isBlank()) {
+                listState.animateScrollToItem(messagesState.data.lastIndex)
+            }
+        }
+    }
+
+    val chatTitle = chat.titleFor(currentUserId)
+    val subtitle = when {
+        chat.isGroup() -> "${chat.memberUids.size} members"
+        chat.isSelfChat(currentUserId) -> "Notes & reminders"
+        else -> "Active on ChitChat"
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ext.chatBackground)
+            .imePadding()
+    ) {
+        // Top Header Bar
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 2.dp,
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.statusBarsPadding()) {
+                if (showSearch) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = {
+                            showSearch = false
+                            searchTerm = ""
+                        }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Close search")
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (searchTerm.isEmpty()) {
+                                Text(
+                                    "Search in conversation...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            BasicTextField(
+                                value = searchTerm,
+                                onValueChange = { searchTerm = it },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (searchTerm.isNotEmpty()) {
+                            IconButton(onClick = { searchTerm = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showBackButton) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.testTag("chat_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back to chats"
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        UserAvatar(
+                            name = chatTitle,
+                            colorHex = chat.avatarColorFor(currentUserId),
+                            photoUrl = chat.avatarPhotoFor(currentUserId),
+                            size = 40.dp,
+                            isGroup = chat.isGroup()
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = chatTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (!chat.isSelfChat(currentUserId)) {
+                            IconButton(
+                                onClick = { onStartCall(CallType.VIDEO) },
+                                modifier = Modifier.testTag("video_call_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Videocam,
+                                    contentDescription = "Video call"
+                                )
+                            }
+                            IconButton(
+                                onClick = { onStartCall(CallType.VOICE) },
+                                modifier = Modifier.testTag("voice_call_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Call,
+                                    contentDescription = "Voice call"
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { showSearch = true },
+                            modifier = Modifier.testTag("in_chat_search_button")
+                        ) {
+                            Icon(Icons.Rounded.Search, contentDescription = "Search messages")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Wallpaper + Message List
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            AsyncImage(
+                model = R.drawable.img_chat_wallpaper,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (ext.isDark) 0.08f else 0.78f)
+            )
+
+            when (messagesState) {
+                is UiState.Loading -> CenteredLoadingPanel()
+                is UiState.Error -> ErrorBannerPanel(messagesState.message)
+                is UiState.Success -> {
+                    val displayed = remember(messagesState.data, searchTerm) {
+                        val q = searchTerm.trim().lowercase()
+                        if (q.isEmpty()) messagesState.data
+                        else messagesState.data.filter { it.text.lowercase().contains(q) }
+                    }
+
+                    if (displayed.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                tonalElevation = 1.dp
+                            ) {
+                                Text(
+                                    text = if (searchTerm.isNotBlank()) "No messages match \"$searchTerm\""
+                                    else "Say hello to start chatting!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            itemsIndexed(displayed, key = { _, m -> m.id }) { index, msg ->
+                                val prev = displayed.getOrNull(index - 1)
+                                val showDayPill = prev == null || !sameCalendarDay(prev.createdAt, msg.createdAt)
+                                if (showDayPill) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                            tonalElevation = 1.dp
+                                        ) {
+                                            Text(
+                                                text = formatDayHeader(msg.createdAt),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (MessageType.safeValueOf(msg.messageType) == MessageType.SYSTEM) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                        ) {
+                                            Text(
+                                                text = msg.text,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    val isMine = msg.senderId == currentUserId
+                                    val showSenderName = chat.isGroup() && !isMine && (prev == null || prev.senderId != msg.senderId)
+                                    val isReadByAllPeers = if (chat.isSelfChat(currentUserId)) true
+                                    else chat.memberUids.filter { it != currentUserId }.all { msg.readBy.contains(it) }
+
+                                    MessageBubble(
+                                        message = msg,
+                                        isMine = isMine,
+                                        showSenderName = showSenderName,
+                                        isReadByPeer = isReadByAllPeers,
+                                        onTapOrLongPress = { actionTarget = msg }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Composer Area
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Transparent)
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            // Reply / Edit context bar
+            AnimatedVisibility(visible = replyingTo != null || editingMessage != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (editingMessage != null) "Editing message"
+                                else replyingTo?.senderName ?: "",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = (editingMessage?.text ?: replyingTo?.text).orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = {
+                            if (editingMessage != null) draft = ""
+                            onCancelContext()
+                        }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Cancel", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
+            // Input Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { showEmojiTray = !showEmojiTray },
+                            modifier = Modifier.testTag("emoji_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EmojiEmotions,
+                                contentDescription = "Emoji picker",
+                                tint = if (showEmojiTray) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 10.dp, horizontal = 4.dp)
+                        ) {
+                            if (draft.isEmpty()) {
+                                Text(
+                                    text = "Message",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            BasicTextField(
+                                value = draft,
+                                onValueChange = { if (it.length <= 2000) draft = it },
+                                maxLines = 5,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("message_input")
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            if (draft.isNotBlank()) {
+                                onSendOrEdit(draft)
+                                draft = ""
+                                showEmojiTray = false
+                            }
+                        }
+                        .testTag("send_message_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (editingMessage != null) Icons.Rounded.Edit else Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = if (editingMessage != null) "Save edit" else "Send message",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // Quick Emoji Drawer
+            AnimatedVisibility(visible = showEmojiTray) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                ) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(EmojiTrayItems) { emoji ->
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable { draft += emoji }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(text = emoji, fontSize = 22.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Message Action Bottom Sheet
+    val target = actionTarget
+    if (target != null && !target.deleted) {
+        val sheetState = rememberModalBottomSheetState()
+        val isMine = target.senderId == currentUserId
+        ModalBottomSheet(
+            onDismissRequest = { actionTarget = null },
+            sheetState = sheetState
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                // Quick Emoji Reactions Row
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        QuickReactions.forEach { emoji ->
+                            val selected = target.reactions[currentUserId] == emoji
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onReact(target, emoji)
+                                        actionTarget = null
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(emoji, fontSize = 22.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                ActionSheetRow(Icons.AutoMirrored.Rounded.Reply, "Reply") {
+                    onStartReply(target)
+                    actionTarget = null
+                }
+                ActionSheetRow(Icons.Rounded.ContentCopy, "Copy text") {
+                    clipboard.setText(AnnotatedString(target.text))
+                    onNotify("Copied to clipboard")
+                    actionTarget = null
+                }
+                if (isMine) {
+                    ActionSheetRow(Icons.Rounded.Edit, "Edit message") {
+                        onStartEdit(target)
+                        actionTarget = null
+                    }
+                    ActionSheetRow(
+                        icon = Icons.Rounded.DeleteOutline,
+                        label = "Delete for everyone",
+                        tint = MaterialTheme.colorScheme.error
+                    ) {
+                        onDeleteMessage(target)
+                        actionTarget = null
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageBubble(
+    message: Message,
+    isMine: Boolean,
+    showSenderName: Boolean,
+    isReadByPeer: Boolean,
+    onTapOrLongPress: () -> Unit
+) {
+    val ext = ChitChatThemeExtras.colors
+    val bubbleColor = if (isMine) ext.outgoingBubble else ext.incomingBubble
+    val bubbleShape = RoundedCornerShape(
+        topStart = if (isMine) 14.dp else 4.dp,
+        topEnd = if (isMine) 4.dp else 14.dp,
+        bottomStart = 14.dp,
+        bottomEnd = 14.dp
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
+    ) {
+        Surface(
+            shape = bubbleShape,
+            color = bubbleColor,
+            shadowElevation = 0.8.dp,
+            modifier = Modifier
+                .widthIn(min = 84.dp, max = 300.dp)
+                .clip(bubbleShape)
+                .combinedClickable(
+                    onClick = onTapOrLongPress,
+                    onLongClick = onTapOrLongPress
+                )
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                if (showSenderName) {
+                    Text(
+                        text = message.senderName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                }
+
+                if (!message.replyToText.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 5.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(28.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Column {
+                                Text(
+                                    text = message.replyToSender ?: "Message",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = message.replyToText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontStyle = if (message.deleted) FontStyle.Italic else FontStyle.Normal
+                    ),
+                    color = if (message.deleted) ext.bubbleMeta
+                    else MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    modifier = Modifier.align(Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (message.edited && !message.deleted) {
+                        Text(
+                            text = "Edited • ",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.bubbleMeta
+                        )
+                    }
+                    Text(
+                        text = formatMessageTime(message.createdAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ext.bubbleMeta
+                    )
+                    if (isMine && !message.deleted) {
+                        Spacer(Modifier.width(4.dp))
+                        MessageReadTicks(isReadByPeer = isReadByPeer)
+                    }
+                }
+            }
+        }
+
+        if (message.reactions.isNotEmpty() && !message.deleted) {
+            val grouped = message.reactions.values.groupingBy { it }.eachCount()
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .padding(top = 2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    grouped.forEach { (emoji, count) ->
+                        Text(
+                            text = if (count > 1) "$emoji $count" else emoji,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionSheetRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint)
+        Spacer(Modifier.width(16.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = tint
+        )
+    }
+}

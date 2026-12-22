@@ -1,0 +1,343 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE = "alice_uid_1";
+const BOB = "bob_uid_2";
+const CAROL = "carol_uid_3";
+const CHAT_AB = "alice_uid_1_bob_uid_2";
+
+const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+const pastDate = (offsetMs = 5000) => new Date(Date.now() - offsetMs);
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  if (testEnv) await testEnv.clearFirestore();
+});
+
+test("Unauthenticated users cannot read or write any collection", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  await assertFails(unauth.collection("users").doc(ALICE).get());
+  await assertFails(unauth.collection("public_profiles").where("discoverable", "==", true).get());
+  await assertFails(unauth.collection("chats").where("memberUids", "array-contains", ALICE).get());
+  await assertFails(unauth.collection("statuses").where("active", "==", true).get());
+  await assertFails(
+    unauth.collection("users").doc(ALICE).collection("calls").doc("call_1").get()
+  );
+});
+
+test("Private user profile is strictly isolated to owner (PII protection)", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const now = pastDate(2000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE).set({
+      userId: ALICE,
+      displayName: "Alice Sharma",
+      email: "alice@example.com",
+      about: "Hey there! I am using ChitChat.",
+      avatarColor: "#008069",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Owner can read and update own private profile
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE).get());
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE).update({
+      about: "Busy building apps",
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Another user CANNOT read or update Alice's private profile (email PII!)
+  await assertFails(bobDb.collection("users").doc(ALICE).get());
+  await assertFails(bobDb.collection("users").doc(ALICE).update({ about: "Hacked" }));
+
+  // Reject ghost field & immutable createdAt mutation
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE).update({
+      createdAt: pastDate(100),
+      updatedAt: pastDate(100),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE).update({
+      isAdmin: true,
+      updatedAt: pastDate(100),
+    })
+  );
+});
+
+test("Public profiles allow discoverable directory query without PII", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const now = pastDate(3000);
+
+  await assertSucceeds(
+    aliceDb.collection("public_profiles").doc(ALICE).set({
+      userId: ALICE,
+      displayName: "Alice",
+      about: "Available",
+      avatarColor: "#008069",
+      discoverable: true,
+      online: true,
+      lastSeenAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Reject PII key like email inside public_profiles
+  await assertFails(
+    bobDb.collection("public_profiles").doc(BOB).set({
+      userId: BOB,
+      displayName: "Bob",
+      email: "bob@example.com",
+      about: "Hey",
+      avatarColor: "#1E88E5",
+      discoverable: true,
+      online: true,
+      lastSeenAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Filtered query succeeds, unfiltered query fails
+  await assertSucceeds(
+    bobDb.collection("public_profiles").where("discoverable", "==", true).get()
+  );
+  await assertFails(bobDb.collection("public_profiles").get());
+
+  // Bob cannot mutate Alice's public profile
+  await assertFails(bobDb.collection("public_profiles").doc(ALICE).update({ online: false }));
+});
+
+test("Chats and messages enforce participant isolation, replies, edits, and reactions", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const carolDb = testEnv.authenticatedContext(CAROL).firestore();
+  const now = pastDate(5000);
+
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(CHAT_AB).set({
+      memberUids: [ALICE, BOB],
+      memberNames: { [ALICE]: "Alice", [BOB]: "Bob" },
+      memberColors: { [ALICE]: "#008069", [BOB]: "#1E88E5" },
+      chatType: "DIRECT",
+      createdBy: ALICE,
+      lastMessageText: "",
+      lastMessageSenderId: ALICE,
+      lastMessageType: "TEXT",
+      lastMessageAt: now,
+      unreadCounts: { [ALICE]: 0, [BOB]: 0 },
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Filtered chats query works for Alice & Bob, unfiltered fails, Carol cannot read
+  await assertSucceeds(
+    bobDb.collection("chats").where("memberUids", "array-contains", BOB).get()
+  );
+  await assertFails(bobDb.collection("chats").get());
+  await assertFails(carolDb.collection("chats").doc(CHAT_AB).get());
+
+  // Alice sends a message
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_1").set({
+      chatId: CHAT_AB,
+      senderId: ALICE,
+      senderName: "Alice",
+      memberUids: [ALICE, BOB],
+      text: "Namaste Bob!",
+      messageType: "TEXT",
+      readBy: [ALICE],
+      edited: false,
+      deleted: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Update chat preview
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(CHAT_AB).update({
+      lastMessageText: "Namaste Bob!",
+      lastMessageSenderId: ALICE,
+      lastMessageType: "TEXT",
+      lastMessageAt: pastDate(2000),
+      unreadCounts: { [ALICE]: 0, [BOB]: 1 },
+      updatedAt: pastDate(2000),
+    })
+  );
+
+  // Carol cannot list Alice/Bob messages via unfiltered query, spoofed filter, or direct get
+  await assertFails(
+    carolDb.collection("chats").doc(CHAT_AB).collection("messages").get()
+  );
+  await assertFails(
+    carolDb.collection("chats").doc(CHAT_AB).collection("messages")
+      .where("memberUids", "array-contains", ALICE).get()
+  );
+  await assertFails(
+    carolDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_1").get()
+  );
+  await assertFails(
+    carolDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_x").set({
+      chatId: CHAT_AB,
+      senderId: CAROL,
+      senderName: "Carol",
+      memberUids: [ALICE, BOB, CAROL],
+      text: "Sneaking in",
+      messageType: "TEXT",
+      readBy: [CAROL],
+      edited: false,
+      deleted: false,
+      createdAt: pastDate(1000),
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Bob can react and mark read, CANNOT edit Alice's text
+  await assertSucceeds(
+    bobDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_1").update({
+      reactions: { [BOB]: "❤️" },
+      readBy: [ALICE, BOB],
+      updatedAt: pastDate(500),
+    })
+  );
+  await assertFails(
+    bobDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_1").update({
+      text: "Tampered",
+      edited: true,
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Alice can edit her own message
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_1").update({
+      text: "Namaste Bob! Kaise ho?",
+      edited: true,
+      updatedAt: pastDate(300),
+    })
+  );
+
+  // Matching memberUids query succeeds for Bob
+  await assertSucceeds(
+    bobDb.collection("chats").doc(CHAT_AB).collection("messages")
+      .where("memberUids", "array-contains", BOB).get()
+  );
+
+  // Reject future timestamp
+  await assertFails(
+    aliceDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_future").set({
+      chatId: CHAT_AB,
+      senderId: ALICE,
+      senderName: "Alice",
+      memberUids: [ALICE, BOB],
+      text: "From future",
+      messageType: "TEXT",
+      readBy: [ALICE],
+      edited: false,
+      deleted: false,
+      createdAt: new Date(Date.now() + 120000),
+      updatedAt: new Date(Date.now() + 120000),
+    })
+  );
+});
+
+test("Statuses support active feed, viewer tracking, and author-only edits", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const now = pastDate(2000);
+
+  await assertSucceeds(
+    aliceDb.collection("statuses").doc("st_1").set({
+      userId: ALICE,
+      authorName: "Alice",
+      authorAvatarColor: "#008069",
+      caption: "Chai time!",
+      bgStyle: "EMERALD",
+      viewerUids: [],
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(bobDb.collection("statuses").where("active", "==", true).get());
+  await assertFails(bobDb.collection("statuses").get());
+
+  // Bob can mark viewed, cannot edit caption
+  await assertSucceeds(
+    bobDb.collection("statuses").doc("st_1").update({
+      viewerUids: [BOB],
+      updatedAt: pastDate(500),
+    })
+  );
+  await assertFails(
+    bobDb.collection("statuses").doc("st_1").update({
+      caption: "Spoofed!",
+      updatedAt: pastDate(500),
+    })
+  );
+  // Bob cannot delete Alice's status
+  await assertFails(bobDb.collection("statuses").doc("st_1").delete());
+});
+
+test("Call logs are strictly owner-scoped", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE).collection("calls").doc("call_1").set({
+      peerId: BOB,
+      peerName: "Bob",
+      peerAvatarColor: "#1E88E5",
+      callType: "VOICE",
+      direction: "OUTGOING",
+      durationSeconds: 42,
+      createdAt: pastDate(1000),
+    })
+  );
+
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE).collection("calls").get());
+  await assertFails(bobDb.collection("users").doc(ALICE).collection("calls").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE).collection("calls").doc("call_2").set({
+      peerId: ALICE,
+      peerName: "Alice",
+      peerAvatarColor: "#008069",
+      callType: "VIDEO",
+      direction: "INCOMING",
+      durationSeconds: 10,
+      createdAt: pastDate(1000),
+    })
+  );
+});

@@ -1,0 +1,386 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallMade
+import androidx.compose.material.icons.automirrored.rounded.CallMissed
+import androidx.compose.material.icons.automirrored.rounded.CallReceived
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.data.ActiveCallSession
+import com.example.data.CallDirection
+import com.example.data.CallLog
+import com.example.data.CallType
+import com.example.data.PublicProfile
+import com.example.data.UiState
+import com.example.ui.components.CenteredLoadingPanel
+import com.example.ui.components.EmptyStatePanel
+import com.example.ui.components.ErrorBannerPanel
+import com.example.ui.components.UserAvatar
+import com.example.ui.components.formatChatTimestamp
+import com.example.ui.components.formatDuration
+import com.example.ui.theme.CallRed
+import com.example.ui.theme.ChitChatThemeExtras
+
+@Composable
+fun CallsTab(
+    callsState: UiState<List<CallLog>>,
+    contacts: List<PublicProfile>,
+    currentUserId: String,
+    onCallContact: (PublicProfile, CallType) -> Unit,
+    onRedial: (CallLog) -> Unit,
+    onDeleteLog: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val ext = ChitChatThemeExtras.colors
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Text(
+            text = "Recent",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+        )
+
+        when (callsState) {
+            is UiState.Loading -> CenteredLoadingPanel(modifier = Modifier.weight(1f))
+            is UiState.Error -> ErrorBannerPanel(callsState.message)
+            is UiState.Success -> {
+                val logs = callsState.data
+                val otherContacts = contacts.filter { it.userId != currentUserId }
+
+                if (logs.isEmpty() && otherContacts.isEmpty()) {
+                    EmptyStatePanel(
+                        icon = Icons.Outlined.Call,
+                        title = "No calls yet",
+                        subtitle = "Start a voice or video call from any chat. Your call history stays private to your account.",
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 96.dp)
+                    ) {
+                        if (logs.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "Start a call",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
+                            items(otherContacts, key = { "contact_${it.userId}" }) { peer ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    UserAvatar(
+                                        name = peer.displayName,
+                                        colorHex = peer.avatarColor,
+                                        photoUrl = peer.photoUrl,
+                                        size = 48.dp
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(peer.displayName, style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            peer.about,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    IconButton(onClick = { onCallContact(peer, CallType.VOICE) }) {
+                                        Icon(Icons.Rounded.Call, contentDescription = "Voice call", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    IconButton(onClick = { onCallContact(peer, CallType.VIDEO) }) {
+                                        Icon(Icons.Rounded.Videocam, contentDescription = "Video call", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        } else {
+                            items(logs, key = { it.id }) { log ->
+                                CallLogRow(
+                                    log = log,
+                                    onRedial = { onRedial(log) },
+                                    onDelete = { onDeleteLog(log.id) }
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = ext.subtleDivider
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallLogRow(
+    log: CallLog,
+    onRedial: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val direction = CallDirection.safeValueOf(log.direction)
+    val callType = CallType.safeValueOf(log.callType)
+    val arrowIcon = when (direction) {
+        CallDirection.OUTGOING -> Icons.AutoMirrored.Rounded.CallMade
+        CallDirection.INCOMING -> Icons.AutoMirrored.Rounded.CallReceived
+        CallDirection.MISSED -> Icons.AutoMirrored.Rounded.CallMissed
+    }
+    val arrowTint = if (direction == CallDirection.MISSED) CallRed else MaterialTheme.colorScheme.primary
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onRedial() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        UserAvatar(
+            name = log.peerName,
+            colorHex = log.peerAvatarColor,
+            size = 48.dp
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = log.peerName,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (direction == CallDirection.MISSED) CallRed else MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = arrowIcon,
+                    contentDescription = direction.name,
+                    tint = arrowTint,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = buildString {
+                        append(formatChatTimestamp(log.createdAt))
+                        if (log.durationSeconds > 0) {
+                            append(" • ")
+                            append(formatDuration(log.durationSeconds.toInt()))
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = "Delete call log",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        IconButton(onClick = onRedial) {
+            Icon(
+                imageVector = if (callType == CallType.VIDEO) Icons.Rounded.Videocam else Icons.Rounded.Call,
+                contentDescription = "Call again",
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+fun ActiveCallDialog(
+    session: ActiveCallSession,
+    onToggleMute: () -> Unit,
+    onToggleSpeaker: () -> Unit,
+    onEndCall: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onEndCall,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF0A241E), Color(0xFF0B141A), Color(0xFF091A16))
+                    )
+                )
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = if (session.callType == CallType.VIDEO) "Video call preview • No live media server"
+                            else "Voice call preview • No live media server",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.88f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(36.dp))
+                    UserAvatar(
+                        name = session.peerName,
+                        colorHex = session.peerAvatarColor,
+                        size = 112.dp
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = session.peerName,
+                        style = MaterialTheme.typography.displaySmall,
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = if (session.isConnected) formatDuration(session.elapsedSeconds) else "Ringing...",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(0xFFA7C7BD),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 24.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CallControlCircle(
+                        icon = if (session.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeUp,
+                        label = "Speaker",
+                        active = session.isSpeakerOn,
+                        onClick = onToggleSpeaker
+                    )
+                    CallControlCircle(
+                        icon = if (session.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                        label = if (session.isMuted) "Unmute" else "Mute",
+                        active = session.isMuted,
+                        onClick = onToggleMute
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Surface(
+                            shape = CircleShape,
+                            color = CallRed,
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(CircleShape)
+                                .clickable { onEndCall() }
+                                .testTag("end_call_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CallEnd,
+                                    contentDescription = "End call",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("End", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallControlCircle(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            shape = CircleShape,
+            color = if (active) Color.White else Color.White.copy(alpha = 0.16f),
+            modifier = Modifier
+                .size(58.dp)
+                .clip(CircleShape)
+                .clickable { onClick() }
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (active) Color(0xFF0B141A) else Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium)
+    }
+}
