@@ -32,6 +32,17 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
+      - name: Print APK SHA-1 fingerprint
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          echo "APK_PATH=$APK_PATH"
+          if [ -f "$APK_PATH" ]; then
+            unzip -p "$APK_PATH" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" 2>/dev/null | keytool -printcert | grep -i "SHA1:" || keytool -printcert -jarfile "$APK_PATH" | grep -i "SHA1:"
+          else
+            echo "APK not found"
+            exit 1
+          fi
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
