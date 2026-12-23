@@ -34,15 +34,17 @@ jobs:
 
       - name: Print APK SHA-1 fingerprint
         run: |
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH"
-          if [ -f "$APK_PATH" ]; then
-            unzip -p "$APK_PATH" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" 2>/dev/null | keytool -printcert | grep -i "SHA1:" || keytool -printcert -jarfile "$APK_PATH" | grep -i "SHA1:"
-          else
+          if [ -z "$APK_PATH" ]; then
             echo "APK not found"
             exit 1
           fi
-
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_PATH" | grep -i "SHA-1 digest" || true
+          fi
+          keytool -printcert -jarfile "$APK_PATH" 2>/dev/null | grep -i "SHA1:" || true
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
