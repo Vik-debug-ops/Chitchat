@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "114578930396",
+    "project_id": "chitchat-4b3c4",
+    "storage_bucket": "chitchat-4b3c4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:114578930396:android:a414b13139fad11a619219",
+        "android_client_info": {
+          "package_name": "com.aistudio.chitchat.qvzmkr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDH1BrfNBZWTePhFnBv66s8cpOX0XruZcg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
