@@ -114,7 +114,7 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            onAuthError("Cancelled (${e.javaClass.simpleName}): ${e.message ?: "no message"}")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
