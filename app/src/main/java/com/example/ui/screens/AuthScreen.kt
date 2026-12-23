@@ -181,13 +181,16 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                             onAuthSuccess()
                         },
                         onAuthError = { msg ->
-                            isLoading = false
-                            errorMessage = msg
-                        },
-                        scope = scope,
-                        onAuthCancelled = {
-                            isLoading = false
-                        }
+    isLoading = false
+    errorMessage = msg
+    android.widget.Toast.makeText(context, "Auth error: $msg", android.widget.Toast.LENGTH_LONG).show()
+},
+scope = scope,
+onAuthCancelled = {
+    isLoading = false
+    errorMessage = "Google sign-in cancelled"
+    android.widget.Toast.makeText(context, "Google sign-in cancelled", android.widget.Toast.LENGTH_SHORT).show()
+}
                     )
                 },
                 enabled = !isLoading,
