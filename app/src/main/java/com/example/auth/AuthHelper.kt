@@ -72,9 +72,10 @@ fun attemptAutoSignIn(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            onUnauthenticated()
-        }
+        } catch (e: Exception) {
+    android.util.Log.e("Auth", "Google Sign-In check failed", e)
+    onUnauthenticated()
+}
     }
 }
 
