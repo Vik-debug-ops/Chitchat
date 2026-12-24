@@ -13,9 +13,8 @@ import androidx.compose.runtime.setValue
 import com.example.ui.ChitChatApp
 import com.example.ui.screens.AuthScreen
 import com.example.ui.theme.ChitChatTheme
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
+import com.google.firebase.auth.FirebaseUser
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,19 +22,22 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ChitChatTheme {
-                var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+                val firebaseAuth = remember { FirebaseAuth.getInstance() }
+                var currentUser by remember {
+                    mutableStateOf<FirebaseUser?>(firebaseAuth.currentUser)
+                }
 
-                DisposableEffect(Unit) {
+                DisposableEffect(firebaseAuth) {
                     val listener = FirebaseAuth.AuthStateListener { auth ->
                         currentUser = auth.currentUser
                     }
-                    Firebase.auth.addAuthStateListener(listener)
-                    onDispose { Firebase.auth.removeAuthStateListener(listener) }
+                    firebaseAuth.addAuthStateListener(listener)
+                    onDispose { firebaseAuth.removeAuthStateListener(listener) }
                 }
 
                 val user = currentUser
                 if (user == null) {
-                    AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+                    AuthScreen(onAuthSuccess = { currentUser = firebaseAuth.currentUser })
                 } else {
                     key(user.uid) {
                         ChitChatApp(
