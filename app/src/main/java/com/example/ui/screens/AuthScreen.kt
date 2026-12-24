@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,40 +46,94 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.auth.attemptAutoSignIn
-import com.example.auth.onGoogleSignInClicked
 import com.example.ui.theme.ChitChatThemeExtras
-import kotlinx.coroutines.delay
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.firebase.Firebase
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 @Composable
 fun AuthScreen(onAuthSuccess: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var credentialManager by remember { mutableStateOf<CredentialManager?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(context) {
-        // Let the first frame commit to WindowManager before starting CredentialManager IPC
-        withFrameNanos { }
-        delay(300L)
-        val cm = credentialManager ?: CredentialManager.create(context).also { credentialManager = it }
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = cm,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
-        )
+    LaunchedEffect(Unit) {
+        if (Firebase.auth.currentUser != null) {
+            onAuthSuccess()
+        }
+    }
+
+    val webClientId = remember(context) {
+        try {
+            context.getString(R.string.default_web_client_id).trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    val googleSignInClient = remember(context, webClientId) {
+        val builder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+        if (webClientId.isNotEmpty()) {
+            builder.requestIdToken(webClientId)
+        }
+        GoogleSignIn.getClient(context, builder.build())
+    }
+
+    val signInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_CANCELED && result.data == null) {
+            isLoading = false
+            errorMessage = "Google sign-in cancelled"
+            Toast.makeText(context, "Google sign-in cancelled", Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        try {
+            val account = task.getResult(ApiException::class.java)
+            val idToken = account.idToken
+            if (idToken.isNullOrBlank()) {
+                isLoading = false
+                val msg = "Missing Google ID token (check default_web_client_id)"
+                errorMessage = msg
+                Toast.makeText(context, "Auth error: $msg", Toast.LENGTH_LONG).show()
+                return@rememberLauncherForActivityResult
+            }
+
+            scope.launch {
+                try {
+                    val credential = GoogleAuthProvider.getCredential(idToken, null)
+                    Firebase.auth.signInWithCredential(credential).await()
+                    isLoading = false
+                    onAuthSuccess()
+                } catch (e: Exception) {
+                    isLoading = false
+                    val msg = e.localizedMessage ?: "Firebase sign-in failed"
+                    errorMessage = msg
+                    Toast.makeText(context, "Auth error: $msg", Toast.LENGTH_LONG).show()
+                }
+            }
+        } catch (e: ApiException) {
+            isLoading = false
+            val msg = "Google Sign-In failed: code ${e.statusCode}"
+            errorMessage = msg
+            Toast.makeText(context, "Auth error: $msg", Toast.LENGTH_LONG).show()
+        }
     }
 
     val ext = ChitChatThemeExtras.colors
@@ -171,27 +229,14 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             Button(
                 onClick = {
                     errorMessage = null
+                    if (webClientId.isEmpty()) {
+                        val msg = "Google Sign-In configuration missing: default_web_client_id not found"
+                        errorMessage = msg
+                        Toast.makeText(context, "Auth error: $msg", Toast.LENGTH_LONG).show()
+                        return@Button
+                    }
                     isLoading = true
-                    val cm = credentialManager ?: CredentialManager.create(context).also { credentialManager = it }
-                    onGoogleSignInClicked(
-                        context = context,
-                        credentialManager = cm,
-                        onAuthSuccess = {
-                            isLoading = false
-                            onAuthSuccess()
-                        },
-                        onAuthError = { msg ->
-    isLoading = false
-    errorMessage = msg
-    android.widget.Toast.makeText(context, "Auth error: $msg", android.widget.Toast.LENGTH_LONG).show()
-},
-scope = scope,
-onAuthCancelled = {
-    isLoading = false
-    errorMessage = "Google sign-in cancelled"
-    android.widget.Toast.makeText(context, "Google sign-in cancelled", android.widget.Toast.LENGTH_SHORT).show()
-}
-                    )
+                    signInLauncher.launch(googleSignInClient.signInIntent)
                 },
                 enabled = !isLoading,
                 shape = RoundedCornerShape(28.dp),
