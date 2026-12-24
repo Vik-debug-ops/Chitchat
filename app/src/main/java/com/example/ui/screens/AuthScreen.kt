@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.app.Activity
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -38,7 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.ChitChatThemeExtras
@@ -59,20 +62,22 @@ import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 @Composable
 fun AuthScreen(onAuthSuccess: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val currentOnAuthSuccess by rememberUpdatedState(onAuthSuccess)
+    val lifecycleOwner = context as? ComponentActivity
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         if (firebaseAuth.currentUser != null) {
-            onAuthSuccess()
+            currentOnAuthSuccess()
         }
     }
 
@@ -115,17 +120,42 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 return@rememberLauncherForActivityResult
             }
 
-            scope.launch {
+            val authScope = lifecycleOwner?.lifecycleScope
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+
+            if (authScope == null) {
+                firebaseAuth.signInWithCredential(credential)
+                    .addOnSuccessListener {
+                        isLoading = false
+                        currentOnAuthSuccess()
+                    }
+                    .addOnFailureListener { e ->
+                        isLoading = false
+                        val msg = e.localizedMessage ?: "Firebase sign-in failed"
+                        errorMessage = msg
+                        Toast.makeText(context, "Auth error: $msg", Toast.LENGTH_LONG).show()
+                    }
+                return@rememberLauncherForActivityResult
+            }
+
+            authScope.launch {
                 try {
-                    val credential = GoogleAuthProvider.getCredential(idToken, null)
                     firebaseAuth.signInWithCredential(credential).await()
-                    isLoading = false
-                    onAuthSuccess()
+                    val isAlive = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                    if (isAlive) {
+                        isLoading = false
+                        currentOnAuthSuccess()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    isLoading = false
-                    val msg = e.localizedMessage ?: "Firebase sign-in failed"
-                    errorMessage = msg
-                    Toast.makeText(context, "Auth error: $msg", Toast.LENGTH_LONG).show()
+                    val isAlive = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                    if (isAlive) {
+                        isLoading = false
+                        val msg = e.localizedMessage ?: "Firebase sign-in failed"
+                        errorMessage = msg
+                        Toast.makeText(context, "Auth error: $msg", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         } catch (e: ApiException) {
