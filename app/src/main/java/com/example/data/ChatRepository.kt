@@ -1,7 +1,6 @@
 package com.example.data
 
 import android.content.Context
-import com.example.R
 import com.example.ui.theme.AvatarColorPalette
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -25,9 +24,7 @@ class ChatRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        FirebaseFirestore.getInstance()
     )
 
     private fun requireUserId(): String =
@@ -288,7 +285,6 @@ class ChatRepository(
             if (memberPhotos.isNotEmpty()) payload["memberPhotos"] = memberPhotos
             docRef.set(payload).await()
 
-            // Add initial system message
             val sysRef = docRef.collection("messages").document()
             sysRef.set(
                 mapOf(
