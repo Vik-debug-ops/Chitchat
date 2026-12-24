@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "114578930396-ubn952o0ic0796lmr3i860mc5dr0ec54.apps.googleusercontent.com",
+          "client_id": "114578930396-4gi3173bu63iqqh839hk6n3cqhkq1fen.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.aistudio.chitchat.qvzmkr",
-            "certificate_hash": "24c60a795dd1cdd3e243fe0851af0d4071086bba"
+            "certificate_hash": "cbbadeddd8ce5d4352598f18435c19bb9f91d706"
           }
         },
         {
