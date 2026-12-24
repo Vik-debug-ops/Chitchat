@@ -57,9 +57,8 @@ import com.example.ui.theme.ChitChatThemeExtras
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
-import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -67,11 +66,12 @@ import kotlinx.coroutines.tasks.await
 fun AuthScreen(onAuthSuccess: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val firebaseAuth = remember { FirebaseAuth.getInstance() }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        if (Firebase.auth.currentUser != null) {
+        if (firebaseAuth.currentUser != null) {
             onAuthSuccess()
         }
     }
@@ -118,7 +118,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             scope.launch {
                 try {
                     val credential = GoogleAuthProvider.getCredential(idToken, null)
-                    Firebase.auth.signInWithCredential(credential).await()
+                    firebaseAuth.signInWithCredential(credential).await()
                     isLoading = false
                     onAuthSuccess()
                 } catch (e: Exception) {
