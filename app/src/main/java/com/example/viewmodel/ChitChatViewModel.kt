@@ -81,7 +81,9 @@ class ChitChatViewModel(
                         ?.code
                         ?.name
                         ?: err::class.java.simpleName
-                    _snackbarMessage.tryEmit("Profile sync issue ($fsCode):${err.localizedMessage ?: "Retry later"}")
+                    _snackbarMessage.tryEmit(
+                        "Profile sync issue ($fsCode): ${err.localizedMessage ?: "Retry later"}"
+                    )
                 }
             }
         }
@@ -198,4 +200,219 @@ class ChitChatViewModel(
 
     fun setReplyingTo(message: Message?) {
         _replyingToMessage.value = message
-        if (message != null) _editingMessage.value
+        if (message != null) _editingMessage.value = null
+    }
+
+    fun setEditingMessage(message: Message?) {
+        _editingMessage.value = message
+        if (message != null) _replyingToMessage.value = null
+    }
+
+    fun startDirectChat(peer: PublicProfile, onOpened: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.getOrCreateDirectChat(currentPublicProfile(), peer)
+            _isBusy.value = false
+            result.onSuccess { chatId ->
+                openChat(chatId)
+                onOpened()
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't open chat")
+            }
+        }
+    }
+
+    fun startSelfChat(onOpened: () -> Unit = {}) {
+        val me = currentPublicProfile()
+        startDirectChat(me, onOpened)
+    }
+
+    fun createGroup(title: String, selectedMembers: List<PublicProfile>, onCreated: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.createGroupChat(currentPublicProfile(), title, selectedMembers)
+            _isBusy.value = false
+            result.onSuccess { chatId ->
+                openChat(chatId)
+                onCreated()
+                _snackbarMessage.tryEmit("Group \"$title\" created")
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't create group")
+            }
+        }
+    }
+
+    fun sendOrEditMessage(text: String) {
+        val chat = selectedChat.value ?: return
+        val editing = _editingMessage.value
+        val replyTo = _replyingToMessage.value
+        val myName = currentPublicProfile().displayName
+
+        viewModelScope.launch {
+            if (editing != null) {
+                val res = repository.editMessage(chat, editing.id, text)
+                res.onSuccess { _editingMessage.value = null }
+                    .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Failed to edit message") }
+            } else {
+                val res = repository.sendMessage(
+                    chat = chat,
+                    senderName = myName,
+                    text = text,
+                    messageType = MessageType.TEXT,
+                    replyTo = replyTo
+                )
+                res.onSuccess { _replyingToMessage.value = null }
+                    .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Failed to send message") }
+            }
+        }
+    }
+
+    fun markActiveChatRead(chat: Chat, messages: List<Message>) {
+        viewModelScope.launch {
+            repository.markChatRead(chat, messages)
+        }
+    }
+
+    fun reactToMessage(message: Message, emoji: String) {
+        val chatId = _selectedChatId.value ?: return
+        viewModelScope.launch {
+            val res = repository.toggleReaction(chatId, message, emoji)
+            res.onFailure { _snackbarMessage.tryEmit("Couldn't add reaction") }
+        }
+    }
+
+    fun deleteMessage(message: Message) {
+        val chat = selectedChat.value ?: return
+        viewModelScope.launch {
+            val res = repository.deleteMessageForEveryone(chat, message.id)
+            res.onSuccess {
+                if (_editingMessage.value?.id == message.id) _editingMessage.value = null
+                if (_replyingToMessage.value?.id == message.id) _replyingToMessage.value = null
+            }.onFailure {
+                _snackbarMessage.tryEmit("Couldn't delete message")
+            }
+        }
+    }
+
+    fun postStatus(caption: String, bgStyle: String, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.postStatus(currentPublicProfile(), caption, bgStyle)
+            _isBusy.value = false
+            res.onSuccess {
+                onDone()
+                _snackbarMessage.tryEmit("Status posted")
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't post status")
+            }
+        }
+    }
+
+    fun markStatusViewed(status: StatusUpdate) {
+        viewModelScope.launch {
+            repository.markStatusViewed(status)
+        }
+    }
+
+    fun deleteStatus(statusId: String) {
+        viewModelScope.launch {
+            val res = repository.deleteStatus(statusId)
+            res.onSuccess { _snackbarMessage.tryEmit("Status deleted") }
+                .onFailure { _snackbarMessage.tryEmit("Couldn't delete status") }
+        }
+    }
+
+    fun saveProfile(displayName: String, about: String, avatarColor: String, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.updateProfile(displayName, about, avatarColor)
+            _isBusy.value = false
+            res.onSuccess {
+                _snackbarMessage.tryEmit("Profile updated")
+                onDone()
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't update profile")
+            }
+        }
+    }
+
+    fun startCallPreview(
+        peerId: String,
+        peerName: String,
+        peerAvatarColor: String,
+        callType: CallType,
+        chatId: String? = null
+    ) {
+        callTimerJob?.cancel()
+        _activeCall.value = ActiveCallSession(
+            peerId = peerId,
+            peerName = peerName,
+            peerAvatarColor = peerAvatarColor,
+            callType = callType,
+            chatId = chatId
+        )
+        callTimerJob = viewModelScope.launch {
+            delay(1500L)
+            val current = _activeCall.value ?: return@launch
+            _activeCall.value = current.copy(isConnected = true)
+            while (true) {
+                delay(1000L)
+                val active = _activeCall.value ?: break
+                _activeCall.value = active.copy(elapsedSeconds = active.elapsedSeconds + 1)
+            }
+        }
+    }
+
+    fun toggleCallMute() {
+        val current = _activeCall.value ?: return
+        _activeCall.value = current.copy(isMuted = !current.isMuted)
+    }
+
+    fun toggleCallSpeaker() {
+        val current = _activeCall.value ?: return
+        _activeCall.value = current.copy(isSpeakerOn = !current.isSpeakerOn)
+    }
+
+    fun endActiveCall() {
+        callTimerJob?.cancel()
+        callTimerJob = null
+        val ended = _activeCall.value ?: return
+        _activeCall.value = null
+        viewModelScope.launch {
+            repository.logCall(
+                peerId = ended.peerId,
+                peerName = ended.peerName,
+                peerAvatarColor = ended.peerAvatarColor,
+                callType = ended.callType,
+                direction = CallDirection.OUTGOING,
+                durationSeconds = ended.elapsedSeconds
+            )
+        }
+    }
+
+    fun deleteCallLog(callId: String) {
+        viewModelScope.launch {
+            repository.deleteCallLog(callId)
+        }
+    }
+
+    private fun unwrapToError(error: Throwable, fallback: String): UiState.Error {
+        val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (firestoreError == null && error is CancellationException) throw error
+        val rootError = firestoreError ?: error
+        Log.w(TAG, fallback, rootError)
+        return UiState.Error(rootError.message ?: fallback)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        callTimerJob?.cancel()
+    }
+
+    private companion object {
+        const val TAG = "ChitChatVM"
+        const val STOP_TIMEOUT_MS = 5000L
+    }
+}
