@@ -87,11 +87,11 @@ import com.example.ui.components.formatMessageTime
 import com.example.ui.components.sameCalendarDay
 import com.example.ui.theme.ChitChatThemeExtras
 
-private val QuickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
+private val QuickReactions = listOf("ðŸ‘", "â¤ï¸", "ðŸ˜‚", "ðŸ˜®", "ðŸ˜¢", "ðŸ™")
 private val EmojiTrayItems = listOf(
-    "😀", "😁", "😂", "🤣", "😊", "😍", "🥰", "😎", "🤩", "🙏",
-    "👍", "👎", "👏", "🔥", "🎉", "💯", "❤️", "✨", "🤔", "😴",
-    "🙌", "💪", "🤝", "☕", "🌟", "🎶", "📸", "🚀"
+    "ðŸ˜€", "ðŸ˜", "ðŸ˜‚", "ðŸ¤£", "ðŸ˜Š", "ðŸ˜", "ðŸ¥°", "ðŸ˜Ž", "ðŸ¤©", "ðŸ™",
+    "ðŸ‘", "ðŸ‘Ž", "ðŸ‘", "ðŸ”¥", "ðŸŽ‰", "ðŸ’¯", "â¤ï¸", "âœ¨", "ðŸ¤”", "ðŸ˜´",
+    "ðŸ™Œ", "ðŸ’ª", "ðŸ¤", "â˜•", "ðŸŒŸ", "ðŸŽ¶", "ðŸ“¸", "ðŸš€"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -747,7 +747,7 @@ private fun MessageBubble(
                 ) {
                     if (message.edited && !message.deleted) {
                         Text(
-                            text = "Edited • ",
+                            text = "Edited â€¢ ",
                             style = MaterialTheme.typography.labelSmall,
                             color = ext.bubbleMeta
                         )
