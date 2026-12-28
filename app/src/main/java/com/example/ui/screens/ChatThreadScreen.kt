@@ -1,4 +1,4 @@
-herepackage com.example.ui.screens
+package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -120,7 +120,7 @@ fun ChatThreadScreen(
         BackHandler { onBack() }
     }
     val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
+val keyboardController = LocalSoftwareKeyboardController.current
 
     val ext = ChitChatThemeExtras.colors
     val clipboard = LocalClipboardManager.current
