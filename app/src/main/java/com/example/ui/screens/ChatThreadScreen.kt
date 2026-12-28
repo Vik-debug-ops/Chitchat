@@ -1,3 +1,4 @@
+import androidx.compose.ui.platform.LocalClipboardManager
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
