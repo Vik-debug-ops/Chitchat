@@ -1,5 +1,4 @@
-import androidx.compose.ui.platform.LocalClipboardManager
-package com.example.ui.screens
+herepackage com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -64,6 +63,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -118,6 +119,8 @@ fun ChatThreadScreen(
     if (showBackButton) {
         BackHandler { onBack() }
     }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val ext = ChitChatThemeExtras.colors
     val clipboard = LocalClipboardManager.current
@@ -524,6 +527,8 @@ fun ChatThreadScreen(
                                 onSendOrEdit(draft)
                                 draft = ""
                                 showEmojiTray = false
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
                             }
                         }
                         .testTag("send_message_button")
