@@ -168,6 +168,23 @@ fun ChatThreadScreen(
         }
     }
 
+    var latestAutoDownloadMessageId by remember(chat.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(messagesState) {
+        val currentMessages = (messagesState as? UiState.Success)?.data ?: return@LaunchedEffect
+        val latest = currentMessages.lastOrNull() ?: return@LaunchedEffect
+        val previousId = latestAutoDownloadMessageId
+        latestAutoDownloadMessageId = latest.id
+        if (
+            previousId != null &&
+            previousId != latest.id &&
+            latest.senderId != currentUserId &&
+            latest.messageType == "MEDIA" &&
+            (latest.mediaMimeType.orEmpty().startsWith("image/"))
+        ) {
+            onOpenAttachment(latest)
+        }
+    }
+
     val chatTitle = chat.titleFor(currentUserId)
     val subtitle = when {
         chat.isGroup() -> "${chat.memberUids.size} members"
