@@ -460,7 +460,8 @@ service cloud.firestore {
         resource.data.uid == request.auth.uid;
 
       allow create: if isSignedIn() &&
-        sessionId.matches('^[a-f0-9]{64}    match /statuses/{statusId} {
+        sessionId.size() == 64 &&
+        sessionId.matches('^[a-f0-9]+    match /statuses/{statusId} {
 
       allow get: if isSignedIn() &&
         isValidId(statusId) &&
