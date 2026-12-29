@@ -5,6 +5,7 @@ const {
 } = require("@firebase/rules-unit-testing");
 const { test, before, after, beforeEach } = require("node:test");
 const fs = require("node:fs");
+const { serverTimestamp } = require("firebase/firestore");
 
 let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
@@ -408,6 +409,87 @@ test("Call logs are strictly owner-scoped", async () => {
       direction: "INCOMING",
       durationSeconds: 10,
       createdAt: pastDate(1000),
+    })
+  );
+});
+
+test("WebRTC call signaling is restricted to caller and callee", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const carolDb = testEnv.authenticatedContext(CAROL).firestore();
+  const callRef = aliceDb.collection("calls").doc("call_alice_bob");
+
+  await assertSucceeds(callRef.set({
+    callerId: ALICE,
+    calleeId: BOB,
+    callType: "VIDEO",
+    status: "ringing",
+    offerSdp: "offer-sdp-test",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // Only the intended callee can discover the ringing call.
+  await assertSucceeds(
+    bobDb.collection("calls")
+      .where("calleeId", "==", BOB)
+      .where("status", "==", "ringing").get()
+  );
+  await assertFails(carolDb.collection("calls").doc("call_alice_bob").get());
+  await assertFails(
+    carolDb.collection("calls").where("calleeId", "==", BOB).get()
+  );
+
+  // Callee accepts and publishes the answer.
+  await assertSucceeds(
+    bobDb.collection("calls").doc("call_alice_bob").update({
+      status: "accepted",
+      answerSdp: "answer-sdp-test",
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // ICE candidates are shared only with call participants.
+  await assertSucceeds(
+    bobDb.collection("calls").doc("call_alice_bob")
+      .collection("calleeCandidates").doc("candidate_1").set({
+        candidate: "candidate:test",
+        sdpMid: "0",
+        sdpMLineIndex: 0,
+        createdAt: serverTimestamp(),
+      })
+  );
+  await assertSucceeds(
+    aliceDb.collection("calls").doc("call_alice_bob")
+      .collection("calleeCandidates").get()
+  );
+  await assertFails(
+    carolDb.collection("calls").doc("call_alice_bob")
+      .collection("calleeCandidates").get()
+  );
+  await assertFails(
+    carolDb.collection("calls").doc("call_alice_bob")
+      .collection("callerCandidates").doc("spoofed").set({
+        candidate: "candidate:spoofed",
+        sdpMid: "0",
+        sdpMLineIndex: 0,
+        createdAt: serverTimestamp(),
+      })
+  );
+
+  // Either participant can end an active call, but outsiders cannot.
+  await assertFails(
+    carolDb.collection("calls").doc("call_alice_bob").update({
+      status: "ended",
+      endedBy: CAROL,
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("calls").doc("call_alice_bob").update({
+      status: "ended",
+      endedBy: ALICE,
+      updatedAt: serverTimestamp(),
     })
   );
 });
