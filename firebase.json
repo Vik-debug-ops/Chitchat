@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-chitchat-62408279-1ae0-475d-8d6a-d4252b57029b",
+      "database": "(default)",
       "rules": "firestore.rules"
     }
   ],
