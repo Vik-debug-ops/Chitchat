@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,9 +68,11 @@ fun ProfileSettingsScreen(
     isBusy: Boolean,
     onBack: () -> Unit,
     onSave: (String, String, String) -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onApproveWebLink: (String) -> Unit
 ) {
     BackHandler { onBack() }
+    val qrScanner = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(onApproveWebLink) }
 
     var displayName by remember(profile?.displayName) {
         mutableStateOf(profile?.displayName?.takeIf { it.isNotBlank() } ?: fallbackName)
@@ -212,6 +217,19 @@ fun ProfileSettingsScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+            OutlinedButton(
+                onClick = {
+                    val options = ScanOptions()
+                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        .setPrompt("Scan the ChitChat Web QR code")
+                        .setBeepEnabled(false)
+                        .setOrientationLocked(false)
+                    qrScanner.launch(options)
+                },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text("Link a device") }
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { onSave(displayName, about, selectedColor) },
                 enabled = displayName.isNotBlank() && !isBusy,
