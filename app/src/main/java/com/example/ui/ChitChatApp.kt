@@ -361,7 +361,8 @@ fun ChitChatApp(
                                     onFilterChange = { viewModel.setChatFilter(it) },
                                     onChatClick = { viewModel.openChat(it.id) },
                                     onNewChatClick = { showNewChatSheet = true },
-                                    onSelfChatClick = { viewModel.startSelfChat() }
+                                    onSelfChatClick = { viewModel.startSelfChat() },
+                                    onClearChat = { viewModel.clearChat(it) }
                                 )
 
                                 MainTab.UPDATES -> UpdatesTab(
