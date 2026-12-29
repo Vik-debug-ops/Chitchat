@@ -24,6 +24,12 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: chitchat-debug-signing-key-v1
+
       - name: Generate debug keystore if missing
         run: |
           if [ ! -f debug.keystore ]; then
