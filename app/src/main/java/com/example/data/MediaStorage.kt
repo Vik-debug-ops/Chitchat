@@ -50,7 +50,7 @@ object MediaStorage {
 
         val connection = URL(signedUrl).openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = "POST"
+            connection.requestMethod = "PUT"
             connection.connectTimeout = 20000
             connection.readTimeout = 60000
             connection.doOutput = true
