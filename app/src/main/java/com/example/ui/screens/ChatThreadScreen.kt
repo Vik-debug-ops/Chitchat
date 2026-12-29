@@ -197,22 +197,22 @@ fun ChatThreadScreen(
         }
     }
 
-    var latestAutoDownloadMessageId by remember(chat.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(messagesState) {
+    var knownMediaMessageIds by remember(chat.id) { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(messagesState, autoDownloadPhotos) {
         val currentMessages = (messagesState as? UiState.Success)?.data ?: return@LaunchedEffect
-        val latest = currentMessages.lastOrNull() ?: return@LaunchedEffect
-        val previousId = latestAutoDownloadMessageId
-        latestAutoDownloadMessageId = latest.id
-        if (
-            previousId != null &&
-            previousId != latest.id &&
-            latest.senderId != currentUserId &&
-            autoDownloadPhotos &&
-            latest.messageType == "MEDIA" &&
-            (latest.mediaMimeType.orEmpty().startsWith("image/"))
-        ) {
-            onOpenAttachment(latest)
+        val previousIds = knownMediaMessageIds
+        if (previousIds != null && autoDownloadPhotos) {
+            currentMessages
+                .filter { message ->
+                    message.id !in previousIds &&
+                        message.senderId != currentUserId &&
+                        !message.deleted &&
+                        message.messageType == "MEDIA" &&
+                        message.mediaMimeType.orEmpty().startsWith("image/")
+                }
+                .forEach(onOpenAttachment)
         }
+        knownMediaMessageIds = currentMessages.mapTo(mutableSetOf()) { it.id }
     }
 
     val chatTitle = chat.titleFor(currentUserId)
