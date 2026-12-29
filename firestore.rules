@@ -142,7 +142,23 @@ service cloud.firestore {
                  data.mediaPath is string &&
                  data.mediaPath.size() >= 1 &&
                  data.mediaPath.size() <= 500 &&
-                 data.mediaPath.matches('^[a-zA-Z0-9_\\-/]+
+                 data.mediaPath.matches('^[a-zA-Z0-9_./-]+$') &&
+                 data.mediaName is string &&
+                 data.mediaName.size() >= 1 &&
+                 data.mediaName.size() <= 120 &&
+                 data.mediaMimeType is string &&
+                 data.mediaMimeType.size() >= 1 &&
+                 data.mediaMimeType.size() <= 120 &&
+                 data.mediaSize is int &&
+                 data.mediaSize > 0 &&
+                 data.mediaSize <= 52428800) ||
+               (data.messageType != 'MEDIA' &&
+                 !('mediaPath' in data) &&
+                 !('mediaName' in data) &&
+                 !('mediaMimeType' in data) &&
+                 !('mediaSize' in data))
+             ) &&
+             isValidOptionalString(data, 'replyToId', 128) &&
              isValidOptionalString(data, 'replyToText', 200) &&
              isValidOptionalString(data, 'replyToSender', 80) &&
              (!('reactions' in data) ||
