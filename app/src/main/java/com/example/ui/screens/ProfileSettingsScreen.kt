@@ -2,8 +2,18 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.DisposableEffect
+import com.journeyapps.barcodescanner.DecoratedBarcodeView
+import com.journeyapps.barcodescanner.BarcodeCallback
+import com.journeyapps.barcodescanner.BarcodeResult
+import com.google.zxing.ResultPoint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,7 +82,14 @@ fun ProfileSettingsScreen(
     onApproveWebLink: (String) -> Unit
 ) {
     BackHandler { onBack() }
-    val qrScanner = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(onApproveWebLink) }
+    var showQrScanner by remember { mutableStateOf(false) }
+    var showCameraPermissionMessage by remember { mutableStateOf(false) }
+    val cameraPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        showQrScanner = granted
+        showCameraPermissionMessage = !granted
+    }
 
     var displayName by remember(profile?.displayName) {
         mutableStateOf(profile?.displayName?.takeIf { it.isNotBlank() } ?: fallbackName)
@@ -219,12 +236,15 @@ fun ProfileSettingsScreen(
             Spacer(Modifier.height(24.dp))
             OutlinedButton(
                 onClick = {
-                    val options = ScanOptions()
-                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                        .setPrompt("Scan the ChitChat Web QR code")
-                        .setBeepEnabled(false)
-                        .setOrientationLocked(false)
-                    qrScanner.launch(options)
+                    if (ContextCompat.checkSelfPermission(
+                            androidx.compose.ui.platform.LocalContext.current,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        showQrScanner = true
+                    } else {
+                        cameraPermission.launch(Manifest.permission.CAMERA)
+                    }
                 },
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
@@ -259,6 +279,111 @@ fun ProfileSettingsScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("Sign out", color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+
+    if (showQrScanner) {
+        CompactQrScannerDialog(
+            onDismiss = { showQrScanner = false },
+            onScanned = { value ->
+                showQrScanner = false
+                onApproveWebLink(value)
+            }
+        )
+    }
+
+    if (showCameraPermissionMessage) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCameraPermissionMessage = false },
+            title = { Text("Camera permission needed") },
+            text = { Text("Allow camera access to scan the ChitChat Web QR code.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        showCameraPermissionMessage = false
+                        cameraPermission.launch(Manifest.permission.CAMERA)
+                    }
+                ) { Text("Allow camera") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { showCameraPermissionMessage = false }
+                ) { Text("Not now") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CompactQrScannerDialog(
+    onDismiss: () -> Unit,
+    onScanned: (String) -> Unit
+) {
+    var scannerView by remember { mutableStateOf<DecoratedBarcodeView?>(null) }
+    var hasScanned by remember { mutableStateOf(false) }
+
+    DisposableEffect(scannerView) {
+        scannerView?.resume()
+        onDispose { scannerView?.pause() }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.88f)
+                .widthIn(max = 360.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Scan QR code", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Point your camera at the ChitChat Web QR code",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(280.dp)
+                        .clip(RoundedCornerShape(20.dp)),
+                    factory = { context ->
+                        DecoratedBarcodeView(context).apply {
+                            scannerView = this
+                            decodeContinuous(object : BarcodeCallback {
+                                override fun barcodeResult(result: BarcodeResult?) {
+                                    val value = result?.text?.takeIf { it.isNotBlank() } ?: return
+                                    if (!hasScanned) {
+                                        hasScanned = true
+                                        pause()
+                                        post { onScanned(value) }
+                                    }
+                                }
+
+                                override fun possibleResultPoints(resultPoints: List<ResultPoint>?) = Unit
+                            })
+                        }
+                    },
+                    update = { view ->
+                        if (scannerView !== view) scannerView = view
+                    }
+                )
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp)
+                ) { Text("Cancel") }
             }
         }
     }
