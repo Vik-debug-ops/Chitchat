@@ -749,6 +749,56 @@ class ChatRepository(
         }
     }
 
+    suspend fun clearChatForMe(chatId: String): Result<Unit> {
+        val path = "chats/$chatId"
+
+        return try {
+            val uid = requireUserId()
+            val chatRef = db.collection("chats").document(chatId)
+
+            val chatSnapshot = chatRef.get().await()
+            check(chatSnapshot.exists()) { "Chat not found." }
+            val members = chatSnapshot.get("memberUids") as? List<*>
+            check(members?.contains(uid) == true) { "You are not a member of this chat." }
+
+            val messages = chatRef.collection("messages")
+                .whereArrayContains("memberUids", uid)
+                .get()
+                .await()
+
+            // Firestore batches allow at most 500 writes. Keep a safety margin.
+            messages.documents.chunked(450).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { message ->
+                    batch.update(
+                        message.reference,
+                        mapOf(
+                            "deletedFor" to FieldValue.arrayUnion(uid),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+                batch.commit().await()
+            }
+
+            // This timestamp is per-user, so the other member's chat preview is untouched.
+            chatRef.update(
+                mapOf(
+                    "clearedAt.$uid" to FieldValue.serverTimestamp(),
+                    "unreadCounts.$uid" to 0L,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteMessageForMe(
         chatId: String,
         messageId: String
