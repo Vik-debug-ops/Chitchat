@@ -1,0 +1,40 @@
+name: Firestore Rules Tests
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "firestore.rules"
+      - "firestore.test.js"
+      - "firebase.json"
+      - ".github/workflows/firestore-rules.yml"
+  pull_request:
+    paths:
+      - "firestore.rules"
+      - "firestore.test.js"
+      - "firebase.json"
+      - ".github/workflows/firestore-rules.yml"
+  workflow_dispatch:
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Firestore rules test dependencies
+        run: npm install --no-save firebase @firebase/rules-unit-testing firebase-tools
+
+      - name: Run Firestore rules tests in emulator
+        run: npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
