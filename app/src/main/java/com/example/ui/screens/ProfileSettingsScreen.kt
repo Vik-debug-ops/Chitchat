@@ -82,6 +82,7 @@ fun ProfileSettingsScreen(
     onApproveWebLink: (String) -> Unit
 ) {
     BackHandler { onBack() }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showQrScanner by remember { mutableStateOf(false) }
     var showCameraPermissionMessage by remember { mutableStateOf(false) }
     val cameraPermission = rememberLauncherForActivityResult(
@@ -237,7 +238,7 @@ fun ProfileSettingsScreen(
             OutlinedButton(
                 onClick = {
                     if (ContextCompat.checkSelfPermission(
-                            androidx.compose.ui.platform.LocalContext.current,
+                            context,
                             Manifest.permission.CAMERA
                         ) == PackageManager.PERMISSION_GRANTED
                     ) {
