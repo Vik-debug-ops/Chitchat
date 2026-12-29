@@ -504,7 +504,10 @@ service cloud.firestore {
            request.auth.uid == resource.data.calleeId);
       }
 
-      allow get, list: if isCallParticipant() && isValidId(callId);
+      allow get: if isCallParticipant() && isValidId(callId);
+      allow list: if isSignedIn() &&
+        (resource.data.callerId == request.auth.uid ||
+         resource.data.calleeId == request.auth.uid);
 
       allow create: if isSignedIn() &&
         isValidId(callId) &&
