@@ -639,7 +639,7 @@ class ChatRepository(
             val token = user.getIdToken(false).await().token
                 ?: throw IllegalStateException("Could not verify your sign-in.")
             val media = MediaStorage.upload(context, uri, chat.id, token)
-            sendMessage(
+            val sendResult = sendMessage(
                 chat = chat,
                 senderName = senderName,
                 text = media.name,
@@ -649,6 +649,20 @@ class ChatRepository(
                 mediaMimeType = media.mimeType,
                 mediaSize = media.size
             )
+            if (sendResult.isFailure) {
+                try {
+                    MediaStorage.deleteUploadedMedia(media.path, chat.id, token)
+                } catch (cleanupError: CancellationException) {
+                    throw cleanupError
+                } catch (cleanupError: Exception) {
+                    android.util.Log.w(
+                        "ChitChatMedia",
+                        "Could not clean up an unreferenced upload",
+                        cleanupError
+                    )
+                }
+            }
+            sendResult
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
