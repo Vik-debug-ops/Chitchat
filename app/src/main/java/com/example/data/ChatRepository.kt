@@ -937,6 +937,7 @@ class ChatRepository(
                 "Message is already deleted."
             }
 
+            val mediaPath = snapshot.getString("mediaPath")
             messageRef.update(
                 mapOf(
                     "text" to "This message was deleted",
@@ -944,6 +945,23 @@ class ChatRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
+
+            if (!mediaPath.isNullOrBlank()) {
+                val token = auth.currentUser?.getIdToken(false)?.await()?.token
+                if (!token.isNullOrBlank()) {
+                    try {
+                        MediaStorage.deleteUploadedMedia(mediaPath, chat.id, token)
+                    } catch (cleanupError: CancellationException) {
+                        throw cleanupError
+                    } catch (cleanupError: Exception) {
+                        android.util.Log.w(
+                            "ChitChatMedia",
+                            "Could not remove media for a deleted message",
+                            cleanupError
+                        )
+                    }
+                }
+            }
 
             Result.success(Unit)
         } catch (e: CancellationException) {
