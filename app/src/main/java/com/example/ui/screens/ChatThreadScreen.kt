@@ -87,6 +87,7 @@ import com.example.data.CallType
 import com.example.data.Chat
 import com.example.data.Message
 import com.example.data.MessageType
+import com.example.data.MediaStorage
 import com.example.data.UiState
 import com.example.ui.components.CenteredLoadingPanel
 import com.example.ui.components.ErrorBannerPanel
@@ -96,6 +97,8 @@ import com.example.ui.components.formatDayHeader
 import com.example.ui.components.formatMessageTime
 import com.example.ui.components.sameCalendarDay
 import com.example.ui.theme.ChitChatThemeExtras
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.tasks.await
 
 private val QuickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
@@ -471,6 +474,7 @@ fun ChatThreadScreen(
 
                                     MessageBubble(
                                         message = msg,
+                                        chatId = chat.id,
                                         isMine = isMine,
                                         showSenderName = showSenderName,
                                         isReadByPeer = isReadByAllPeers,
@@ -885,6 +889,7 @@ fun ChatThreadScreen(
 @Composable
 private fun MessageBubble(
     message: Message,
+    chatId: String,
     isMine: Boolean,
     showSenderName: Boolean,
     isReadByPeer: Boolean,
@@ -893,6 +898,21 @@ private fun MessageBubble(
 ) {
     val ext = ChitChatThemeExtras.colors
     val bubbleColor = if (isMine) ext.outgoingBubble else ext.incomingBubble
+    var mediaPreviewUrl by remember(message.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(message.id, message.mediaPath, message.mediaMimeType) {
+        val path = message.mediaPath
+        if (!message.deleted && message.mediaMimeType.orEmpty().startsWith("image/") && !path.isNullOrBlank()) {
+            mediaPreviewUrl = runCatching {
+                val token = FirebaseAuth.getInstance().currentUser
+                    ?.getIdToken(false)?.await()?.token
+                    ?: throw IllegalStateException("Sign-in required")
+                MediaStorage.downloadUrl(path, chatId, token)
+            }.getOrNull()
+        } else {
+            mediaPreviewUrl = null
+        }
+    }
 
     val bubbleShape = RoundedCornerShape(
         topStart = if (isMine) 14.dp else 4.dp,
@@ -995,6 +1015,19 @@ private fun MessageBubble(
                 }
 
                 if (message.messageType == "MEDIA" && !message.deleted) {
+                    val isImage = message.mediaMimeType.orEmpty().startsWith("image/")
+                    if (isImage && mediaPreviewUrl != null) {
+                        AsyncImage(
+                            model = mediaPreviewUrl,
+                            contentDescription = message.mediaName ?: "Shared image",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(240.dp)
+                                .height(180.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onTapOrLongPress)
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1009,7 +1042,7 @@ private fun MessageBubble(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = when {
-                                        message.mediaMimeType.orEmpty().startsWith("image/") -> Icons.Rounded.Photo
+                                        isImage -> Icons.Rounded.Photo
                                         message.mediaMimeType.orEmpty().startsWith("video/") -> Icons.Rounded.Videocam
                                         else -> Icons.Rounded.AttachFile
                                     },
@@ -1028,7 +1061,7 @@ private fun MessageBubble(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${(message.mediaSize / 1024).coerceAtLeast(1)} KB • Tap to download",
+                                text = "${(message.mediaSize / 1024).coerceAtLeast(1)} KB • Tap to save",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
