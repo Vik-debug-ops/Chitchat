@@ -82,6 +82,18 @@ object MediaStorage {
             response.getString("signedUrl")
         }
 
+    suspend fun deleteUploadedMedia(path: String, chatId: String, firebaseToken: String) {
+        withContext(Dispatchers.IO) {
+            postGateway(
+                JSONObject()
+                    .put("action", "delete-upload")
+                    .put("chatId", chatId)
+                    .put("path", path),
+                firebaseToken
+            )
+        }
+    }
+
     private fun postGateway(body: JSONObject, firebaseToken: String): JSONObject {
         val connection = URL(GATEWAY).openConnection() as HttpURLConnection
         try {
