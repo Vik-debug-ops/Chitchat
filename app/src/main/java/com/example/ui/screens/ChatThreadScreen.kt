@@ -73,6 +73,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import android.os.Build
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -146,6 +150,17 @@ fun ChatThreadScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
+    val chatImageLoader = remember(context) {
+        ImageLoader.Builder(context.applicationContext)
+            .components {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    add(ImageDecoderDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
+            .build()
+    }
     val mediaPreferences = remember {
         context.getSharedPreferences("chitchat_media_preferences", android.content.Context.MODE_PRIVATE)
     }
@@ -499,6 +514,7 @@ fun ChatThreadScreen(
                                     MessageBubble(
                                         message = msg,
                                         chatId = chat.id,
+                                        imageLoader = chatImageLoader,
                                         isMine = isMine,
                                         showSenderName = showSenderName,
                                         isReadByPeer = isReadByAllPeers,
@@ -947,6 +963,7 @@ fun ChatThreadScreen(
 private fun MessageBubble(
     message: Message,
     chatId: String,
+    imageLoader: ImageLoader,
     isMine: Boolean,
     showSenderName: Boolean,
     isReadByPeer: Boolean,
@@ -1077,6 +1094,7 @@ private fun MessageBubble(
                     if (isImage && mediaPreviewUrl != null) {
                         AsyncImage(
                             model = mediaPreviewUrl,
+                            imageLoader = imageLoader,
                             contentDescription = message.mediaName ?: "Shared image",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
