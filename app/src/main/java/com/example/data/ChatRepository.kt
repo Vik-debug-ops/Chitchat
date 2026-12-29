@@ -304,7 +304,9 @@ class ChatRepository(
                     snap.toObjects(
                         Chat::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending {
+                    )
+                    .filterNot { uid in it.hiddenFor }
+                    .sortedByDescending {
                         it.lastMessageAt
                             ?: it.updatedAt
                             ?: it.createdAt
@@ -592,6 +594,7 @@ class ChatRepository(
                     "lastMessageType" to messageType.name,
                     "lastMessageAt" to FieldValue.serverTimestamp(),
                     "unreadCounts" to updatedUnreads,
+                    "hiddenFor" to FieldValue.arrayRemove(*chat.memberUids.toTypedArray()),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -739,6 +742,34 @@ class ChatRepository(
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteConversationForMe(chatId: String): Result<Unit> {
+        val path = "chats/$chatId"
+
+        return try {
+            val uid = requireUserId()
+            val chatRef = db.collection("chats").document(chatId)
+            val snapshot = chatRef.get().await()
+            check(snapshot.exists()) { "Chat not found." }
+            val members = snapshot.get("memberUids") as? List<*>
+            check(members?.contains(uid) == true) { "You are not a member of this chat." }
+
+            chatRef.update(
+                mapOf(
+                    "hiddenFor" to FieldValue.arrayUnion(uid),
+                    "unreadCounts.$uid" to 0L,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
 
             Result.success(Unit)
         } catch (e: CancellationException) {
