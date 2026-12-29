@@ -1,0 +1,110 @@
+package com.example.data
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class UploadedMedia(
+    val path: String,
+    val name: String,
+    val mimeType: String,
+    val size: Long
+)
+
+object MediaStorage {
+    private const val SUPABASE_URL = "https://ndwmkmyhlozirclcuule.supabase.co"
+    private const val SUPABASE_KEY = "sb_publishable_lIW163RzKnd70VEKp6MNOg_VOTSKyYT"
+    private const val GATEWAY = "$SUPABASE_URL/functions/v1/chitchat-media-gateway"
+    private const val BUCKET = "chitchat-media"
+
+    suspend fun upload(
+        context: Context,
+        uri: Uri,
+        chatId: String,
+        firebaseToken: String
+    ): UploadedMedia = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        val name = queryName(context, uri) ?: "attachment"
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IllegalStateException("Could not read selected file")
+        require(bytes.isNotEmpty() && bytes.size <= 50 * 1024 * 1024) {
+            "File size must be between 1 byte and 50 MB"
+        }
+
+        val request = JSONObject()
+            .put("action", "create-upload")
+            .put("chatId", chatId)
+            .put("filename", name)
+            .put("contentType", mime)
+            .put("size", bytes.size)
+
+        val created = postGateway(request, firebaseToken)
+        val path = created.getString("path")
+        val signedUrl = created.getString("signedUrl")
+
+        val connection = URL(signedUrl).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 60000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", mime)
+            connection.setRequestProperty("apikey", SUPABASE_KEY)
+            connection.outputStream.use { it.write(bytes) }
+            if (connection.responseCode !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                throw IllegalStateException("Upload failed: ${connection.responseCode} ${detail.orEmpty()}")
+            }
+        } finally {
+            connection.disconnect()
+        }
+        UploadedMedia(path, name, mime, bytes.size.toLong())
+    }
+
+    suspend fun downloadUrl(path: String, chatId: String, firebaseToken: String): String =
+        withContext(Dispatchers.IO) {
+            val response = postGateway(
+                JSONObject().put("action", "create-download")
+                    .put("chatId", chatId).put("path", path),
+                firebaseToken
+            )
+            response.getString("signedUrl")
+        }
+
+    private fun postGateway(body: JSONObject, firebaseToken: String): JSONObject {
+        val connection = URL(GATEWAY).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 30000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $firebaseToken")
+            connection.setRequestProperty("apikey", SUPABASE_KEY)
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val message = runCatching { JSONObject(raw).optString("error") }.getOrNull()
+                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Media service failed: HTTP $code")
+            }
+            return JSONObject(raw)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun queryName(context: Context, uri: Uri): String? {
+        return context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }?.take(120)
+    }
+}
