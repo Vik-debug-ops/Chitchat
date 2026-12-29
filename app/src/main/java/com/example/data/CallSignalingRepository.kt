@@ -100,6 +100,7 @@ class CallSignalingRepository(
                     "createdAt" to FieldValue.serverTimestamp()
                 )
             ).await()
+        Unit
     }.onFailure { if (it is CancellationException) throw it }
 
     suspend fun deleteCall(callId: String): Result<Unit> = runCatching {
