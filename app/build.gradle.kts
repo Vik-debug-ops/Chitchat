@@ -110,6 +110,9 @@ dependencies {
 
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
+    // Native WebRTC media engine for peer-to-peer voice and video calls.
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
+
     // Google Sign In
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
