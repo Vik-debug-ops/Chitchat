@@ -30,7 +30,7 @@ jobs:
         run: keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -i "SHA1:"
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --stacktrace --info
 
       - name: Print APK SHA-1 fingerprint
         run: |
