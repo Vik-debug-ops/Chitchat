@@ -1,3 +1,4 @@
+
 package com.example.viewmodel
 
 import android.util.Log
@@ -281,6 +282,7 @@ class ChitChatViewModel(
         }
     }
 
+    // Delete for everyone: sender's message is deleted for all chat members.
     fun deleteMessage(message: Message) {
         val chat = selectedChat.value ?: return
         viewModelScope.launch {
@@ -288,8 +290,24 @@ class ChitChatViewModel(
             res.onSuccess {
                 if (_editingMessage.value?.id == message.id) _editingMessage.value = null
                 if (_replyingToMessage.value?.id == message.id) _replyingToMessage.value = null
+                _snackbarMessage.tryEmit("Message deleted for everyone")
             }.onFailure {
-                _snackbarMessage.tryEmit("Couldn't delete message")
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't delete message")
+            }
+        }
+    }
+
+    // Delete for me: message is hidden only for the current user.
+    fun deleteMessageForMe(message: Message) {
+        val chatId = _selectedChatId.value ?: return
+        viewModelScope.launch {
+            val res = repository.deleteMessageForMe(chatId, message.id)
+            res.onSuccess {
+                if (_editingMessage.value?.id == message.id) _editingMessage.value = null
+                if (_replyingToMessage.value?.id == message.id) _replyingToMessage.value = null
+                _snackbarMessage.tryEmit("Message deleted for you")
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't delete message")
             }
         }
     }
