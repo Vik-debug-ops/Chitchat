@@ -87,7 +87,7 @@ function openChat(chat) {
   $("welcome").classList.add("hidden"); $("chat-panel").classList.remove("hidden");
   $("chat-title").textContent = chatName(chat);
   stopMessages?.();
-  const q = query(collection(db, "chats", chat.id, "messages"), orderBy("createdAt", "asc"), limit(300));
+  const q = query(collection(db, "chats", chat.id, "messages"), where("memberUids", "array-contains", activeUser.uid), orderBy("createdAt", "asc"), limit(300));
   stopMessages = onSnapshot(q, (snapshot) => {
     const messages = snapshot.docs.map(d => ({ id:d.id, ...d.data() }))
       .filter(m => !(m.deletedFor || []).includes(activeUser.uid));
