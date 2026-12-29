@@ -453,7 +453,99 @@ service cloud.firestore {
       }
     }
 
-    // 4. Status updates
+    // 4. Short-lived browser pairing sessions. QR codes contain no auth tokens.
+    match /web_pairing/{sessionId} {
+      allow get, list: if isSignedIn() &&
+        isValidId(sessionId) &&
+        resource.data.uid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        sessionId.matches('^[a-f0-9]{64}    match /statuses/{statusId} {
+
+      allow get: if isSignedIn() &&
+        isValidId(statusId) &&
+        (existing().active == true ||
+         existing().userId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+        resource.data.active == true;
+
+      allow create: if isSignedIn() &&
+        isValidId(statusId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'authorName', 'authorAvatarColor',
+          'caption', 'bgStyle', 'viewerUids',
+          'active', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'authorName', 'authorAvatarColor',
+          'authorPhotoUrl', 'caption', 'bgStyle',
+          'viewerUids', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidStatusUpdate(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(statusId) &&
+        isValidStatusUpdate(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'caption', 'bgStyle', 'active', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().active == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'viewerUids', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() &&
+        existing().userId == request.auth.uid;
+    }
+  }
+}
+) &&
+        incoming().keys().hasAll([
+          'uid', 'status', 'createdAt', 'expiresAt', 'browserLabel'
+        ]) &&
+        incoming().keys().hasOnly([
+          'uid', 'status', 'createdAt', 'expiresAt', 'browserLabel'
+        ]) &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().expiresAt is timestamp &&
+        incoming().expiresAt > request.time &&
+        incoming().expiresAt <= request.time + duration.value(2, 'm') &&
+        incoming().browserLabel is string &&
+        incoming().browserLabel.size() <= 120;
+
+      allow update: if isSignedIn() &&
+        existing().uid == request.auth.uid &&
+        existing().status == 'pending' &&
+        existing().expiresAt > request.time &&
+        incoming().uid == existing().uid &&
+        incoming().status == 'linked' &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().expiresAt == existing().expiresAt &&
+        incoming().browserLabel == existing().browserLabel &&
+        incoming().linkedAt == request.time &&
+        incoming().deviceLabel is string &&
+        incoming().deviceLabel.size() <= 80 &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'linkedAt', 'deviceLabel'
+        ]);
+
+      allow delete: if isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // 5. Status updates
     match /statuses/{statusId} {
 
       allow get: if isSignedIn() &&
