@@ -1,3 +1,4 @@
+
 package com.example.ui
 
 import androidx.compose.foundation.background
@@ -188,6 +189,7 @@ fun ChitChatApp(
                     onStartEdit = { viewModel.setEditingMessage(it) },
                     onReact = { msg, emoji -> viewModel.reactToMessage(msg, emoji) },
                     onDeleteMessage = { viewModel.deleteMessage(it) },
+                    onDeleteForMe = { viewModel.deleteMessageForMe(it) },
                     onMarkRead = { c, msgs -> viewModel.markActiveChatRead(c, msgs) },
                     onStartCall = { type ->
                         viewModel.startCallPreview(
@@ -417,6 +419,7 @@ fun ChitChatApp(
                                     onStartEdit = { viewModel.setEditingMessage(it) },
                                     onReact = { msg, emoji -> viewModel.reactToMessage(msg, emoji) },
                                     onDeleteMessage = { viewModel.deleteMessage(it) },
+                                    onDeleteForMe = { viewModel.deleteMessageForMe(it) },
                                     onMarkRead = { c, msgs -> viewModel.markActiveChatRead(c, msgs) },
                                     onStartCall = { type ->
                                         viewModel.startCallPreview(
