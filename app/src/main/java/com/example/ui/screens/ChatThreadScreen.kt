@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -69,6 +70,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -91,12 +93,12 @@ import com.example.ui.components.formatMessageTime
 import com.example.ui.components.sameCalendarDay
 import com.example.ui.theme.ChitChatThemeExtras
 
-private val QuickReactions = listOf("ðŸ‘", "â¤ï¸", "ðŸ˜‚", "ðŸ˜®", "ðŸ˜¢", "ðŸ™")
+private val QuickReactions = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 private val EmojiTrayItems = listOf(
-    "ðŸ˜€", "ðŸ˜", "ðŸ˜‚", "ðŸ¤£", "ðŸ˜Š", "ðŸ˜", "ðŸ¥°", "ðŸ˜Ž", "ðŸ¤©", "ðŸ™",
-    "ðŸ‘", "ðŸ‘Ž", "ðŸ‘", "ðŸ”¥", "ðŸŽ‰", "ðŸ’¯", "â¤ï¸", "âœ¨", "ðŸ¤”", "ðŸ˜´",
-    "ðŸ™Œ", "ðŸ’ª", "ðŸ¤", "â˜•", "ðŸŒŸ", "ðŸŽ¶", "ðŸ“¸", "ðŸš€"
+    "😀", "😁", "😂", "🤣", "😊", "😍", "🥰", "😎", "🤩", "🙏",
+    "👍", "👎", "👏", "🔥", "🎉", "💯", "❤️", "✨", "🤔", "😴",
+    "🙌", "💪", "🤝", "☕", "⭐", "🎶", "📸", "🚀"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -449,6 +451,9 @@ fun ChatThreadScreen(
                                             if (!msg.deleted) {
                                                 actionTarget = msg
                                             }
+                                        },
+                                        onSwipeReply = {
+                                            if (!msg.deleted) onStartReply(msg)
                                         }
                                     )
                                 }
@@ -841,7 +846,8 @@ private fun MessageBubble(
     isMine: Boolean,
     showSenderName: Boolean,
     isReadByPeer: Boolean,
-    onTapOrLongPress: () -> Unit
+    onTapOrLongPress: () -> Unit,
+    onSwipeReply: () -> Unit
 ) {
     val ext = ChitChatThemeExtras.colors
     val bubbleColor = if (isMine) ext.outgoingBubble else ext.incomingBubble
@@ -864,6 +870,23 @@ private fun MessageBubble(
             modifier = Modifier
                 .widthIn(min = 84.dp, max = 300.dp)
                 .clip(bubbleShape)
+                .pointerInput(message.id) {
+                    var dragDistance = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            if (dragAmount > 0f) {
+                                dragDistance += dragAmount
+                                if (dragDistance >= 72f) {
+                                    onSwipeReply()
+                                    dragDistance = 0f
+                                }
+                                change.consume()
+                            }
+                        },
+                        onDragEnd = { dragDistance = 0f },
+                        onDragCancel = { dragDistance = 0f }
+                    )
+                }
                 .combinedClickable(
                     onClick = onTapOrLongPress,
                     onLongClick = onTapOrLongPress
@@ -953,7 +976,7 @@ private fun MessageBubble(
                 ) {
                     if (message.edited && !message.deleted) {
                         Text(
-                            text = "Edited â€¢ ",
+                            text = "Edited • ",
                             style = MaterialTheme.typography.labelSmall,
                             color = ext.bubbleMeta
                         )
