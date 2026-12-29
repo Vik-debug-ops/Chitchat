@@ -17,7 +17,7 @@ enum class ChatType {
 }
 
 enum class MessageType {
-    TEXT, CALL, SYSTEM;
+    TEXT, MEDIA, CALL, SYSTEM;
 
     companion object {
         fun safeValueOf(raw: String?): MessageType =
@@ -135,6 +135,10 @@ data class Message(
     val memberUids: List<String> = emptyList(),
     val text: String = "",
     val messageType: String = "TEXT",
+    val mediaPath: String? = null,
+    val mediaName: String? = null,
+    val mediaMimeType: String? = null,
+    val mediaSize: Long = 0L,
     val replyToId: String? = null,
     val replyToText: String? = null,
     val replyToSender: String? = null,
