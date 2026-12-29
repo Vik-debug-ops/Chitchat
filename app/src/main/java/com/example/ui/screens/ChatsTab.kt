@@ -24,6 +24,15 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -65,6 +74,7 @@ fun ChatsTab(
     onChatClick: (Chat) -> Unit,
     onNewChatClick: () -> Unit,
     onSelfChatClick: () -> Unit,
+    onClearChat: (Chat) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = ChitChatThemeExtras.colors
@@ -237,7 +247,8 @@ fun ChatsTab(
                                 chat = chat,
                                 currentUserId = currentUserId,
                                 isSelected = isSelected,
-                                onClick = { onChatClick(chat) }
+                                onClick = { onChatClick(chat) },
+                                onClearChat = { onClearChat(chat) }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 78.dp, end = 16.dp),
@@ -257,9 +268,12 @@ private fun ChatListRow(
     chat: Chat,
     currentUserId: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onClearChat: () -> Unit
 ) {
     val ext = ChitChatThemeExtras.colors
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showClearConfirmation by remember { mutableStateOf(false) }
     val unread = chat.unreadFor(currentUserId)
     val title = chat.titleFor(currentUserId)
     val sentByMe = chat.lastMessageSenderId == currentUserId && chat.lastMessageText.isNotBlank()
@@ -331,5 +345,49 @@ private fun ChatListRow(
                 }
             }
         }
+        Box {
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Chat options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Clear chat") },
+                    onClick = {
+                        menuExpanded = false
+                        showClearConfirmation = true
+                    }
+                )
+            }
+        }
+    }
+
+    if (showClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmation = false },
+            title = { Text("Clear this chat?") },
+            text = {
+                Text("All messages will be hidden only from your account. The other person will still see the conversation.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirmation = false
+                        onClearChat()
+                    }
+                ) { Text("Clear chat") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirmation = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
