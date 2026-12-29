@@ -105,6 +105,7 @@ class CallSignalingRepository(
 
     suspend fun deleteCall(callId: String): Result<Unit> = runCatching {
         db.collection(CALLS).document(callId).delete().await()
+        Unit
     }.onFailure { if (it is CancellationException) throw it }
 
     private suspend fun updateCall(
@@ -112,6 +113,7 @@ class CallSignalingRepository(
         fields: () -> Map<String, Any>
     ): Result<Unit> = runCatching {
         db.collection(CALLS).document(callId).update(fields()).await()
+        Unit
     }.onFailure { if (it is CancellationException) throw it }
 
     companion object {
