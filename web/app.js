@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getFirestore, collection, query, where, onSnapshot, doc, addDoc, setDoc, updateDoc, serverTimestamp, Timestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { getFirestore, collection, query, where, onSnapshot, doc, addDoc, setDoc, updateDoc, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 import QRCode from "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm";
 
 const firebaseConfig = {
@@ -131,10 +131,11 @@ function openChat(chat) {
   $("welcome").classList.add("hidden"); $("chat-panel").classList.remove("hidden");
   $("chat-title").textContent = chatName(chat);
   stopMessages?.();
-  const q = query(collection(db, "chats", chat.id, "messages"), where("memberUids", "array-contains", activeUser.uid), orderBy("createdAt", "asc"), limit(300));
+  const q = query(collection(db, "chats", chat.id, "messages"), where("memberUids", "array-contains", activeUser.uid));
   stopMessages = onSnapshot(q, (snapshot) => {
     const messages = snapshot.docs.map(d => ({ id:d.id, ...d.data() }))
-      .filter(m => !(m.deletedFor || []).includes(activeUser.uid));
+      .filter(m => !(m.deletedFor || []).includes(activeUser.uid))
+      .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
     renderMessages(messages);
   }, showError);
 }
