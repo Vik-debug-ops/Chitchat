@@ -979,7 +979,8 @@ private fun MessageBubble(
     val bubbleColor = if (isMine) ext.outgoingBubble else ext.incomingBubble
     var mediaPreviewUrl by remember(message.id) { mutableStateOf<String?>(null) }
     var showImagePreview by remember(message.id) { mutableStateOf(false) }
-    val isImageAttachment = message.messageType == "MEDIA" &&
+    val isImageAttachment = !message.deleted &&
+        message.messageType == "MEDIA" &&
         message.mediaMimeType.orEmpty().startsWith("image/")
 
     LaunchedEffect(message.id, message.mediaPath, message.mediaMimeType) {
