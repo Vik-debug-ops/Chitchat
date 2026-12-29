@@ -211,13 +211,18 @@ fun ChitChatApp(
                                 val mediaPath = message.mediaPath
                                     ?: throw IllegalStateException("Attachment path is missing.")
                                 val signedUrl = MediaStorage.downloadUrl(mediaPath, openChat.id, token)
+                                val safeFileName = (message.mediaName ?: "attachment")
+                                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    .take(100)
+                                    .ifBlank { "attachment" }
                                 val request = android.app.DownloadManager.Request(android.net.Uri.parse(signedUrl))
-                                    .setTitle(message.mediaName ?: "ChitChat attachment")
+                                    .setTitle(safeFileName)
+                                    .setMimeType(message.mediaMimeType ?: "application/octet-stream")
                                     .setDescription("Downloading from ChitChat")
                                     .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                     .setDestinationInExternalPublicDir(
                                         android.os.Environment.DIRECTORY_DOWNLOADS,
-                                        "ChitChat/" + (message.mediaName ?: "attachment").replace("/", "_")
+                                        "ChitChat/" + safeFileName
                                     )
                                 val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
                                 manager.enqueue(request)
