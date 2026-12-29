@@ -196,6 +196,58 @@ test("Chats and messages enforce participant isolation, replies, edits, and reac
     })
   );
 
+  // Media messages are allowed only with bounded, well-formed attachment metadata.
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_media").set({
+      chatId: CHAT_AB,
+      senderId: ALICE,
+      senderName: "Alice",
+      memberUids: [ALICE, BOB],
+      text: "photo.jpg",
+      messageType: "MEDIA",
+      mediaPath: CHAT_AB + "/" + ALICE + "/file-photo.jpg",
+      mediaName: "photo.jpg",
+      mediaMimeType: "image/jpeg",
+      mediaSize: 1024,
+      readBy: [ALICE],
+      edited: false,
+      deleted: false,
+      createdAt: pastDate(1500),
+      updatedAt: pastDate(1500),
+    })
+  );
+
+  await assertFails(
+    aliceDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_media_oversize").set({
+      chatId: CHAT_AB,
+      senderId: ALICE,
+      senderName: "Alice",
+      memberUids: [ALICE, BOB],
+      text: "large.jpg",
+      messageType: "MEDIA",
+      mediaPath: CHAT_AB + "/" + ALICE + "/large.jpg",
+      mediaName: "large.jpg",
+      mediaMimeType: "image/jpeg",
+      mediaSize: 52428801,
+      readBy: [ALICE],
+      edited: false,
+      deleted: false,
+      createdAt: pastDate(1500),
+      updatedAt: pastDate(1500),
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(CHAT_AB).update({
+      lastMessageText: "photo.jpg",
+      lastMessageSenderId: ALICE,
+      lastMessageType: "MEDIA",
+      lastMessageAt: pastDate(1000),
+      unreadCounts: { [ALICE]: 0, [BOB]: 1 },
+      updatedAt: pastDate(1000),
+    })
+  );
+
   // Carol cannot list Alice/Bob messages via unfiltered query, spoofed filter, or direct get
   await assertFails(
     carolDb.collection("chats").doc(CHAT_AB).collection("messages").get()
