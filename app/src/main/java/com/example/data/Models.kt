@@ -89,6 +89,7 @@ data class Chat(
     @ServerTimestamp val lastMessageAt: Timestamp? = null,
     val unreadCounts: Map<String, Long> = emptyMap(),
     val clearedAt: Map<String, Timestamp> = emptyMap(),
+    val hiddenFor: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
