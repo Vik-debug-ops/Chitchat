@@ -496,7 +496,99 @@ service cloud.firestore {
       allow delete: if isSignedIn() && existing().uid == request.auth.uid;
     }
 
-    // 5. Status updates
+    // 5. WebRTC call signaling. SDP and ICE are visible only to call participants.
+    match /calls/{callId} {
+      function isCallParticipant() {
+        return isSignedIn() &&
+          (request.auth.uid == resource.data.callerId ||
+           request.auth.uid == resource.data.calleeId);
+      }
+
+      allow get, list: if isCallParticipant() && isValidId(callId);
+
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        incoming().keys().hasAll([
+          'callerId', 'calleeId', 'callType', 'status',
+          'offerSdp', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'callerId', 'calleeId', 'callType', 'status',
+          'offerSdp', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().callerId == request.auth.uid &&
+        incoming().calleeId is string &&
+        incoming().calleeId != request.auth.uid &&
+        incoming().callType in ['VOICE', 'VIDEO'] &&
+        incoming().status == 'ringing' &&
+        incoming().offerSdp is string &&
+        incoming().offerSdp.size() > 0 &&
+        incoming().offerSdp.size() <= 100000 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isCallParticipant() &&
+        incoming().callerId == existing().callerId &&
+        incoming().calleeId == existing().calleeId &&
+        incoming().callType == existing().callType &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            request.auth.uid == existing().calleeId &&
+            existing().status == 'ringing' &&
+            incoming().status == 'accepted' &&
+            incoming().answerSdp is string &&
+            incoming().answerSdp.size() > 0 &&
+            incoming().answerSdp.size() <= 100000 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'answerSdp', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status in ['ringing', 'accepted'] &&
+            incoming().status in ['rejected', 'ended'] &&
+            incoming().endedBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'endedBy', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isCallParticipant();
+
+      match /{candidateCollection}/{candidateId} {
+        function parentCall() {
+          return get(/databases/$(database)/documents/calls/$(callId)).data;
+        }
+        function isParticipant() {
+          return isSignedIn() &&
+            (request.auth.uid == parentCall().callerId ||
+             request.auth.uid == parentCall().calleeId);
+        }
+
+        allow get, list: if isParticipant() &&
+          candidateCollection in ['callerCandidates', 'calleeCandidates'];
+
+        allow create: if isParticipant() &&
+          candidateCollection in ['callerCandidates', 'calleeCandidates'] &&
+          request.resource.data.keys().hasAll([
+            'candidate', 'sdpMLineIndex', 'createdAt'
+          ]) &&
+          request.resource.data.keys().hasOnly([
+            'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'
+          ]) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 4096 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isParticipant();
+      }
+    }
+
+    // 6. Status updates
     match /statuses/{statusId} {
 
       allow get: if isSignedIn() &&
