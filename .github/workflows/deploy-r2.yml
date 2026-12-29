@@ -19,45 +19,36 @@ jobs:
         run: |
           set -euo pipefail
 
-          verify=$(curl --silent --show-error \
+          verify_status=$(curl --silent --show-error -o /tmp/cf-verify.json -w "%{http_code}" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -w "\\nHTTP_STATUS:%{http_code}" \
             "https://api.cloudflare.com/client/v4/user/tokens/verify")
-          verify_body="${verify%$'\\n'HTTP_STATUS:*}"
-          verify_status="${verify##*HTTP_STATUS:}"
           echo "Cloudflare token verification HTTP status: $verify_status"
-          echo "$verify_body" | jq '{success, errors}'
+          jq '{success, errors}' /tmp/cf-verify.json
 
           if [ "$verify_status" != "200" ]; then
             echo "::error::Cloudflare token verification failed."
             exit 1
           fi
 
-          buckets=$(curl --silent --show-error \
+          buckets_status=$(curl --silent --show-error -o /tmp/r2-buckets.json -w "%{http_code}" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -w "\\nHTTP_STATUS:%{http_code}" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets")
-          buckets_body="${buckets%$'\\n'HTTP_STATUS:*}"
-          buckets_status="${buckets##*HTTP_STATUS:}"
           echo "R2 buckets API HTTP status: $buckets_status"
-          echo "$buckets_body" | jq '{success, errors, messages}'
+          jq '{success, errors, messages}' /tmp/r2-buckets.json
 
           if [ "$buckets_status" != "200" ]; then
             echo "::error::Cloudflare rejected the R2 buckets request. Check the account ID and token permissions."
             exit 1
           fi
 
-          if ! echo "$buckets_body" | jq -e '.result.buckets[]? | select(.name == "chitchat-media")' >/dev/null; then
-            create=$(curl --silent --show-error -X POST \
+          if ! jq -e '.result.buckets[]? | select(.name == "chitchat-media")' /tmp/r2-buckets.json >/dev/null; then
+            create_status=$(curl --silent --show-error -X POST -o /tmp/r2-create.json -w "%{http_code}" \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               -H "Content-Type: application/json" \
-              -w "\\nHTTP_STATUS:%{http_code}" \
               --data '{"name":"chitchat-media"}' \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets")
-            create_body="${create%$'\\n'HTTP_STATUS:*}"
-            create_status="${create##*HTTP_STATUS:}"
             echo "R2 bucket create HTTP status: $create_status"
-            echo "$create_body" | jq '{success, errors, messages}'
+            jq '{success, errors, messages}' /tmp/r2-create.json
             [ "$create_status" = "200" ] || [ "$create_status" = "201" ]
           else
             echo "R2 bucket chitchat-media already exists."
