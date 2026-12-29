@@ -1032,7 +1032,9 @@ private fun MessageBubble(
                     )
                 }
                 .combinedClickable(
-                    onClick = onTap,
+                    onClick = {
+                        if (isImageAttachment) showImagePreview = true else onTap()
+                    },
                     onLongClick = onLongPress
                 )
         ) {
