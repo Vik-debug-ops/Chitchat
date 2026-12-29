@@ -312,6 +312,17 @@ class ChitChatViewModel(
         }
     }
 
+    fun clearChat(chat: Chat) {
+        viewModelScope.launch {
+            val result = repository.clearChatForMe(chat.id)
+            result.onSuccess {
+                _snackbarMessage.tryEmit("Chat cleared for you")
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't clear chat")
+            }
+        }
+    }
+
     fun postStatus(caption: String, bgStyle: String, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
