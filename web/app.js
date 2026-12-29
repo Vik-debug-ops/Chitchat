@@ -74,7 +74,7 @@ async function createPairingQr() {
   const payload = "chitchat://link?session=" + sessionId + "&uid=" + activeUser.uid;
   const modal = document.createElement("div");
   modal.className = "qr-backdrop";
-  modal.innerHTML = '<section class="qr-card"><button class="qr-close" aria-label="Close">×</button><h2>Link a device</h2><p>On your Android phone, open Profile, tap Link a device, then scan this code.</p><canvas id="pair-qr"></canvas><strong id="pair-status">Waiting for phone approval…</strong><small>This code expires in 2 minutes. Never share it.</small></section>';
+  modal.innerHTML = '<section class="qr-card" role="dialog" aria-modal="true" aria-labelledby="qr-title"><button class="qr-close" aria-label="Close">×</button><div class="qr-brand">C</div><h2 id="qr-title">Link a device</h2><p>Open ChitChat on your phone, go to Profile and scan this code.</p><div class="qr-frame"><canvas id="pair-qr"></canvas></div><strong id="pair-status" aria-live="polite">Waiting for phone approval…</strong><small>This code expires in 2 minutes. Keep it private.</small></section>';
   document.body.append(modal);
   modal.querySelector(".qr-close").addEventListener("click", () => {
     stopPairing?.();
