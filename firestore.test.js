@@ -248,6 +248,16 @@ test("Chats and messages enforce participant isolation, replies, edits, and reac
     })
   );
 
+  // Per-user hide and clear markers must remain valid chat updates.
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(CHAT_AB).update({
+      hiddenFor: [ALICE],
+      clearedAt: { [ALICE]: pastDate(800) },
+      unreadCounts: { [ALICE]: 0, [BOB]: 1 },
+      updatedAt: pastDate(800),
+    })
+  );
+
   // Carol cannot list Alice/Bob messages via unfiltered query, spoofed filter, or direct get
   await assertFails(
     carolDb.collection("chats").doc(CHAT_AB).collection("messages").get()
@@ -281,6 +291,14 @@ test("Chats and messages enforce participant isolation, replies, edits, and reac
       reactions: { [BOB]: "❤️" },
       readBy: [ALICE, BOB],
       updatedAt: pastDate(500),
+    })
+  );
+
+  // A participant may hide a message only for their own account.
+  await assertSucceeds(
+    bobDb.collection("chats").doc(CHAT_AB).collection("messages").doc("msg_1").update({
+      deletedFor: [BOB],
+      updatedAt: pastDate(400),
     })
   );
   await assertFails(
