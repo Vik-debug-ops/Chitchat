@@ -461,7 +461,7 @@ service cloud.firestore {
 
       allow create: if isSignedIn() &&
         sessionId.size() == 64 &&
-        sessionId.matches('^[a-f0-9]+') &&
+        sessionId.matches('^[a-f0-9]{64}') &&
         incoming().keys().hasAll([
           'uid', 'status', 'createdAt', 'expiresAt', 'browserLabel'
         ]) &&
