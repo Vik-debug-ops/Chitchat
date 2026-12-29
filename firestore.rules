@@ -461,57 +461,7 @@ service cloud.firestore {
 
       allow create: if isSignedIn() &&
         sessionId.size() == 64 &&
-        sessionId.matches('^[a-f0-9]+    match /statuses/{statusId} {
-
-      allow get: if isSignedIn() &&
-        isValidId(statusId) &&
-        (existing().active == true ||
-         existing().userId == request.auth.uid);
-
-      allow list: if isSignedIn() &&
-        resource.data.active == true;
-
-      allow create: if isSignedIn() &&
-        isValidId(statusId) &&
-        incoming().userId == request.auth.uid &&
-        incoming().keys().hasAll([
-          'userId', 'authorName', 'authorAvatarColor',
-          'caption', 'bgStyle', 'viewerUids',
-          'active', 'createdAt', 'updatedAt'
-        ]) &&
-        incoming().keys().hasOnly([
-          'userId', 'authorName', 'authorAvatarColor',
-          'authorPhotoUrl', 'caption', 'bgStyle',
-          'viewerUids', 'active', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidStatusUpdate(incoming());
-
-      allow update: if isSignedIn() &&
-        isValidId(statusId) &&
-        isValidStatusUpdate(incoming()) &&
-        incoming().userId == existing().userId &&
-        incoming().createdAt == existing().createdAt &&
-        (
-          (
-            existing().userId == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'caption', 'bgStyle', 'active', 'updatedAt'
-            ])
-          ) ||
-          (
-            existing().active == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'viewerUids', 'updatedAt'
-            ])
-          )
-        );
-
-      allow delete: if isSignedIn() &&
-        existing().userId == request.auth.uid;
-    }
-  }
-}
-) &&
+        sessionId.matches('^[a-f0-9]+') &&
         incoming().keys().hasAll([
           'uid', 'status', 'createdAt', 'expiresAt', 'browserLabel'
         ]) &&
