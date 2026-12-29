@@ -177,6 +177,17 @@
           "type": "string",
           "format": "date-time",
           "description": "Server timestamp when chat updated."
+        },
+        "clearedAt": {
+          "type": "object",
+          "description": "Optional per-member timestamps for chat clearing."
+        },
+        "hiddenFor": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "UIDs who have hidden this chat from their list."
         }
       },
       "required": [
@@ -282,6 +293,13 @@
         "mediaSize": {
           "type": "integer",
           "description": "Attachment size in bytes, limited to 50 MB."
+        },
+        "deletedFor": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "UIDs who have hidden this message only for themselves."
         }
       },
       "required": [
