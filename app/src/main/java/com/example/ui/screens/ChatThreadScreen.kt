@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -86,6 +87,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -957,6 +959,50 @@ fun ChatThreadScreen(
             }
         )
     }
+
+    if (showImagePreview && isImageAttachment) {
+        Dialog(onDismissRequest = { showImagePreview = false }) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    if (mediaPreviewUrl != null) {
+                        AsyncImage(
+                            model = mediaPreviewUrl,
+                            imageLoader = imageLoader,
+                            contentDescription = message.mediaName ?: "Shared image",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 560.dp)
+                        )
+                    } else {
+                        Text(
+                            "Loading image preview...",
+                            modifier = Modifier.padding(vertical = 32.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { showImagePreview = false }) {
+                            Text("Close")
+                        }
+                        TextButton(onClick = onTap) {
+                            Text("Download")
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -974,6 +1020,9 @@ private fun MessageBubble(
     val ext = ChitChatThemeExtras.colors
     val bubbleColor = if (isMine) ext.outgoingBubble else ext.incomingBubble
     var mediaPreviewUrl by remember(message.id) { mutableStateOf<String?>(null) }
+    var showImagePreview by remember(message.id) { mutableStateOf(false) }
+    val isImageAttachment = message.messageType == "MEDIA" &&
+        message.mediaMimeType.orEmpty().startsWith("image/")
 
     LaunchedEffect(message.id, message.mediaPath, message.mediaMimeType) {
         val path = message.mediaPath
@@ -1101,7 +1150,7 @@ private fun MessageBubble(
                                 .width(240.dp)
                                 .height(180.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(onClick = onTap)
+                                .clickable { showImagePreview = true }
                         )
                     }
                     Row(
