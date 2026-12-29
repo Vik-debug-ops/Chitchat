@@ -75,6 +75,7 @@ fun ChatsTab(
     onNewChatClick: () -> Unit,
     onSelfChatClick: () -> Unit,
     onClearChat: (Chat) -> Unit,
+    onDeleteConversation: (Chat) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = ChitChatThemeExtras.colors
@@ -248,7 +249,8 @@ fun ChatsTab(
                                 currentUserId = currentUserId,
                                 isSelected = isSelected,
                                 onClick = { onChatClick(chat) },
-                                onClearChat = { onClearChat(chat) }
+                                onClearChat = { onClearChat(chat) },
+                                onDeleteConversation = { onDeleteConversation(chat) }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 78.dp, end = 16.dp),
@@ -269,11 +271,13 @@ private fun ChatListRow(
     currentUserId: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    onClearChat: () -> Unit
+    onClearChat: () -> Unit,
+    onDeleteConversation: () -> Unit
 ) {
     val ext = ChitChatThemeExtras.colors
     var menuExpanded by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
     val unread = chat.unreadFor(currentUserId)
     val title = chat.titleFor(currentUserId)
     val clearedAt = chat.clearedAt[currentUserId]
@@ -372,6 +376,13 @@ private fun ChatListRow(
                         showClearConfirmation = true
                     }
                 )
+                DropdownMenuItem(
+                    text = { Text("Delete conversation") },
+                    onClick = {
+                        menuExpanded = false
+                        showDeleteConfirmation = true
+                    }
+                )
             }
         }
     }
@@ -393,6 +404,28 @@ private fun ChatListRow(
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirmation = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete this conversation?") },
+            text = {
+                Text("This conversation will disappear from your chat list only. The other person will still have their chat. It can reappear when a new message is sent.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDeleteConversation()
+                    }
+                ) { Text("Delete conversation") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) {
                     Text("Cancel")
                 }
             }
