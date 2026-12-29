@@ -960,49 +960,7 @@ fun ChatThreadScreen(
         )
     }
 
-    if (showImagePreview && isImageAttachment) {
-        Dialog(onDismissRequest = { showImagePreview = false }) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    if (mediaPreviewUrl != null) {
-                        AsyncImage(
-                            model = mediaPreviewUrl,
-                            imageLoader = imageLoader,
-                            contentDescription = message.mediaName ?: "Shared image",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 560.dp)
-                        )
-                    } else {
-                        Text(
-                            "Loading image preview...",
-                            modifier = Modifier.padding(vertical = 32.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { showImagePreview = false }) {
-                            Text("Close")
-                        }
-                        TextButton(onClick = onTap) {
-                            Text("Download")
-                        }
-                    }
-                }
-            }
-        }
-    }
+
 }
 
 @Composable
@@ -1253,6 +1211,50 @@ private fun MessageBubble(
                             text = if (count > 1) "$emoji $count" else emoji,
                             style = MaterialTheme.typography.labelSmall
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showImagePreview && isImageAttachment) {
+        Dialog(onDismissRequest = { showImagePreview = false }) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    if (mediaPreviewUrl != null) {
+                        AsyncImage(
+                            model = mediaPreviewUrl,
+                            imageLoader = imageLoader,
+                            contentDescription = message.mediaName ?: "Shared image",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 560.dp)
+                        )
+                    } else {
+                        Text(
+                            "Loading image preview...",
+                            modifier = Modifier.padding(vertical = 32.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { showImagePreview = false }) {
+                            Text("Close")
+                        }
+                        TextButton(onClick = onTap) {
+                            Text("Download")
+                        }
                     }
                 }
             }
