@@ -85,6 +85,7 @@ import com.example.ui.theme.ChitChatThemeExtras
 import com.example.viewmodel.ChitChatViewModel
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 @Composable
 fun ChitChatApp(
@@ -94,6 +95,7 @@ fun ChitChatApp(
     val uid = currentUser.uid
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val mediaRepository = remember { ChatRepository(FirebaseFirestore.getInstance()) }
 
     val viewModel: ChitChatViewModel = viewModel(
         key = uid,
@@ -181,6 +183,23 @@ fun ChitChatApp(
                     showBackButton = true,
                     onBack = { viewModel.closeChat() },
                     onSendOrEdit = { viewModel.sendOrEditMessage(it) },
+                    onSendAttachment = { uri ->
+                        scope.launch {
+                            val result = mediaRepository.uploadAndSendMedia(
+                                context = context,
+                                chat = openChat,
+                                senderName = currentUser.displayName ?: "ChitChat User",
+                                uri = uri
+                            )
+                            result.onFailure { error ->
+                                android.widget.Toast.makeText(
+                                    context,
+                                    error.message ?: "File upload failed",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    },
                     onCancelContext = {
                         viewModel.setReplyingTo(null)
                         viewModel.setEditingMessage(null)
@@ -413,6 +432,23 @@ fun ChitChatApp(
                                     showBackButton = false,
                                     onBack = {},
                                     onSendOrEdit = { viewModel.sendOrEditMessage(it) },
+                    onSendAttachment = { uri ->
+                        scope.launch {
+                            val result = mediaRepository.uploadAndSendMedia(
+                                context = context,
+                                chat = openChat,
+                                senderName = currentUser.displayName ?: "ChitChat User",
+                                uri = uri
+                            )
+                            result.onFailure { error ->
+                                android.widget.Toast.makeText(
+                                    context,
+                                    error.message ?: "File upload failed",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    },
                                     onCancelContext = {
                                         viewModel.setReplyingTo(null)
                                         viewModel.setEditingMessage(null)
