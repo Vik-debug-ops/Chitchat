@@ -31,9 +31,9 @@ object MediaStorage {
         val resolver = context.contentResolver
         val mime = resolver.getType(uri) ?: "application/octet-stream"
         val name = queryName(context, uri) ?: "attachment"
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException("Could not read selected file")
-        require(bytes.isNotEmpty() && bytes.size <= 50 * 1024 * 1024) {
+        val size = querySize(context, uri)
+            ?: throw IllegalArgumentException("This file provider does not report its size. Save the file on your device and select it again.")
+        require(size in 1..(50L * 1024 * 1024)) {
             "File size must be between 1 byte and 50 MB"
         }
 
@@ -42,7 +42,7 @@ object MediaStorage {
             .put("chatId", chatId)
             .put("filename", name)
             .put("contentType", mime)
-            .put("size", bytes.size)
+            .put("size", size)
 
         val created = postGateway(request, firebaseToken)
         val path = created.getString("path")
@@ -54,9 +54,14 @@ object MediaStorage {
             connection.connectTimeout = 20000
             connection.readTimeout = 60000
             connection.doOutput = true
+            connection.setFixedLengthStreamingMode(size)
             connection.setRequestProperty("Content-Type", mime)
             connection.setRequestProperty("apikey", SUPABASE_KEY)
-            connection.outputStream.use { it.write(bytes) }
+            val input = resolver.openInputStream(uri)
+                ?: throw IllegalStateException("Could not read selected file")
+            input.use { source ->
+                connection.outputStream.use { sink -> source.copyTo(sink) }
+            }
             if (connection.responseCode !in 200..299) {
                 val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }
                 throw IllegalStateException("Upload failed: ${connection.responseCode} ${detail.orEmpty()}")
@@ -64,7 +69,7 @@ object MediaStorage {
         } finally {
             connection.disconnect()
         }
-        UploadedMedia(path, name, mime, bytes.size.toLong())
+        UploadedMedia(path, name, mime, size)
     }
 
     suspend fun downloadUrl(path: String, chatId: String, firebaseToken: String): String =
@@ -98,6 +103,26 @@ object MediaStorage {
             return JSONObject(raw)
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun querySize(context: Context, uri: Uri): Long? {
+        val fromDescriptor = runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+        }.getOrNull()?.takeIf { it >= 0L }
+        if (fromDescriptor != null) return fromDescriptor
+
+        return context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.SIZE),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
+            } else null
         }
     }
 
