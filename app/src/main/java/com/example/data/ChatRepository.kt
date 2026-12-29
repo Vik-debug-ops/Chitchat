@@ -534,11 +534,15 @@ class ChatRepository(
         senderName: String,
         text: String,
         messageType: MessageType = MessageType.TEXT,
-        replyTo: Message? = null
+        replyTo: Message? = null,
+        mediaPath: String? = null,
+        mediaName: String? = null,
+        mediaMimeType: String? = null,
+        mediaSize: Long = 0L
     ): Result<Unit> {
         val safeText = text.trim().take(2000)
 
-        if (safeText.isBlank()) {
+        if (safeText.isBlank() && mediaPath.isNullOrBlank()) {
             return Result.failure(
                 IllegalArgumentException("Message cannot be empty.")
             )
@@ -571,6 +575,13 @@ class ChatRepository(
                 msgPayload["replyToId"] = replyTo.id.take(128)
                 msgPayload["replyToText"] = replyTo.text.take(200)
                 msgPayload["replyToSender"] = replyTo.senderName.take(80)
+            }
+
+            if (!mediaPath.isNullOrBlank()) {
+                msgPayload["mediaPath"] = mediaPath.take(500)
+                msgPayload["mediaName"] = mediaName?.take(120) ?: "Attachment"
+                msgPayload["mediaMimeType"] = mediaMimeType?.take(120) ?: "application/octet-stream"
+                msgPayload["mediaSize"] = mediaSize.coerceAtLeast(0L)
             }
 
             val updatedUnreads = chat.memberUids.associate { memberId ->
@@ -612,6 +623,35 @@ class ChatRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+
+    suspend fun uploadAndSendMedia(
+        context: Context,
+        chat: Chat,
+        senderName: String,
+        uri: android.net.Uri
+    ): Result<Unit> {
+        return try {
+            val user = auth.currentUser ?: throw IllegalStateException("Please sign in again.")
+            val token = user.getIdToken(false).await().token
+                ?: throw IllegalStateException("Could not verify your sign-in.")
+            val media = MediaStorage.upload(context, uri, chat.id, token)
+            sendMessage(
+                chat = chat,
+                senderName = senderName,
+                text = media.name,
+                messageType = MessageType.MEDIA,
+                mediaPath = media.path,
+                mediaName = media.name,
+                mediaMimeType = media.mimeType,
+                mediaSize = media.size
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }
