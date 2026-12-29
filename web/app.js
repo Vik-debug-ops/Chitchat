@@ -33,6 +33,8 @@ $("sign-in").addEventListener("click", async () => {
 $("sign-out").addEventListener("click", () => signOut(auth));
 $("show-link").addEventListener("click", createPairingQr);
 $("composer").addEventListener("submit", sendMessage);
+function syncViewport(){const v=window.visualViewport;document.documentElement.style.setProperty("--visual-height",(v?.height||window.innerHeight)+"px");document.documentElement.style.setProperty("--keyboard-inset",Math.max(0,window.innerHeight-(v?.height||window.innerHeight)-(v?.offsetTop||0))+"px");}
+window.visualViewport?.addEventListener("resize",syncViewport);window.visualViewport?.addEventListener("scroll",syncViewport);window.addEventListener("resize",syncViewport);syncViewport();
 
 onAuthStateChanged(auth, (user) => {
   activeUser = user;
@@ -80,7 +82,7 @@ async function createPairingQr() {
     clearTimeout(pairingTimer);
     modal.remove();
   });
-  await QRCode.toCanvas(modal.querySelector("#pair-qr"), payload, { width: 220, margin: 2 });
+  await QRCode.toCanvas(modal.querySelector("#pair-qr"), payload, { width: 176, margin: 1, errorCorrectionLevel: "M" });
   stopPairing = onSnapshot(doc(db, "web_pairing", sessionId), snapshot => {
     if (snapshot.data()?.status === "linked") {
       modal.querySelector("#pair-status").textContent = "Phone linked successfully.";
@@ -150,7 +152,7 @@ function renderMessages(messages) {
     time.textContent = date ? date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : " ";
     bubble.append(time); box.append(bubble);
   }
-  box.scrollTop = box.scrollHeight;
+  box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
 }
 async function sendMessage(event) {
   event.preventDefault();
