@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
@@ -54,6 +55,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -142,6 +145,14 @@ fun ChatThreadScreen(
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val mediaPreferences = remember {
+        context.getSharedPreferences("chitchat_media_preferences", android.content.Context.MODE_PRIVATE)
+    }
+    var autoDownloadPhotos by remember {
+        mutableStateOf(mediaPreferences.getBoolean("auto_download_photos", true))
+    }
+    var showMediaSettings by remember { mutableStateOf(false) }
 
     val ext = ChitChatThemeExtras.colors
     val clipboard = LocalClipboardManager.current
@@ -181,6 +192,7 @@ fun ChatThreadScreen(
             previousId != null &&
             previousId != latest.id &&
             latest.senderId != currentUserId &&
+            autoDownloadPhotos &&
             latest.messageType == "MEDIA" &&
             (latest.mediaMimeType.orEmpty().startsWith("image/"))
         ) {
@@ -323,6 +335,18 @@ fun ChatThreadScreen(
                                     contentDescription = "Voice call"
                                 )
                             }
+                        }
+
+                        IconButton(
+                            onClick = { showMediaSettings = true },
+                            modifier = Modifier.testTag("media_download_settings_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.DownloadForOffline,
+                                contentDescription = "Media download settings",
+                                tint = if (autoDownloadPhotos) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
                         IconButton(
@@ -722,6 +746,38 @@ fun ChatThreadScreen(
                 }
             }
         }
+    }
+
+    if (showMediaSettings) {
+        AlertDialog(
+            onDismissRequest = { showMediaSettings = false },
+            title = { Text("Media download settings") },
+            text = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Auto-download photos and GIFs", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Automatically save new incoming images to Downloads.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoDownloadPhotos,
+                        onCheckedChange = { enabled ->
+                            autoDownloadPhotos = enabled
+                            mediaPreferences.edit().putBoolean("auto_download_photos", enabled).apply()
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMediaSettings = false }) { Text("Done") }
+            }
+        )
     }
 
     val target = actionTarget
