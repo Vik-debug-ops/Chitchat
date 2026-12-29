@@ -276,7 +276,15 @@ private fun ChatListRow(
     var showClearConfirmation by remember { mutableStateOf(false) }
     val unread = chat.unreadFor(currentUserId)
     val title = chat.titleFor(currentUserId)
-    val sentByMe = chat.lastMessageSenderId == currentUserId && chat.lastMessageText.isNotBlank()
+    val clearedAt = chat.clearedAt[currentUserId]
+    val previewCleared = clearedAt != null && (
+        chat.lastMessageAt == null ||
+            !chat.lastMessageAt.toDate().after(clearedAt.toDate())
+        )
+    val previewText = if (previewCleared) "" else chat.lastMessageText
+    val sentByMe = !previewCleared &&
+        chat.lastMessageSenderId == currentUserId &&
+        previewText.isNotBlank()
     val peerRead = sentByMe && chat.memberUids.all { it == currentUserId } // subtle preview tick
     val rowBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
     else MaterialTheme.colorScheme.background
@@ -330,7 +338,7 @@ private fun ChatListRow(
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
-                    text = chat.lastMessageText.ifBlank { "Tap to start chatting" },
+                    text = previewText.ifBlank { "Tap to start chatting" },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (unread > 0) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant,
