@@ -108,6 +108,8 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.messaging)
 
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
     // Google Sign In
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
