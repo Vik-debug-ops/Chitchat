@@ -80,9 +80,7 @@ class ChatRepository(
                         .toString()
 
                     connection.outputStream.use { output ->
-                        output.write(
-                            requestBody.toByteArray(Charsets.UTF_8)
-                        )
+                        output.write(requestBody.toByteArray(Charsets.UTF_8))
                     }
 
                     val statusCode = connection.responseCode
@@ -514,9 +512,13 @@ class ChatRepository(
                     snap.toObjects(
                         Message::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedBy {
-                        it.createdAt ?: Timestamp(0, 0)
-                    }
+                    )
+                        .filterNot { message ->
+                            uid in message.deletedFor
+                        }
+                        .sortedBy {
+                            it.createdAt ?: Timestamp(0, 0)
+                        }
                 }
                 .catch { error ->
                     logIfActiveUser(error, OperationType.LIST, path, uid)
@@ -596,8 +598,6 @@ class ChatRepository(
 
             batch.commit().await()
 
-            // Send notification after the message is saved.
-            // Notification failure will not undo the sent message.
             sendPushNotification(
                 chatId = chat.id,
                 messageId = msgRef.id,
@@ -749,6 +749,33 @@ class ChatRepository(
         }
     }
 
+    suspend fun deleteMessageForMe(
+        chatId: String,
+        messageId: String
+    ): Result<Unit> {
+        val path = "chats/$chatId/messages/$messageId"
+
+        return try {
+            val uid = requireUserId()
+
+            db.collection("chats").document(chatId)
+                .collection("messages").document(messageId)
+                .update(
+                    mapOf(
+                        "deletedFor" to FieldValue.arrayUnion(uid),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteMessageForEveryone(
         chat: Chat,
         messageId: String
@@ -756,17 +783,32 @@ class ChatRepository(
         val path = "chats/${chat.id}/messages/$messageId"
 
         return try {
-            requireUserId()
+            val uid = requireUserId()
 
-            db.collection("chats").document(chat.id)
+            val messageRef = db.collection("chats").document(chat.id)
                 .collection("messages").document(messageId)
-                .update(
-                    mapOf(
-                        "text" to "This message was deleted",
-                        "deleted" to true,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
+
+            val snapshot = messageRef.get().await()
+
+            check(snapshot.exists()) {
+                "Message not found."
+            }
+
+            check(snapshot.getString("senderId") == uid) {
+                "You can only delete your own messages for everyone."
+            }
+
+            check(snapshot.getBoolean("deleted") != true) {
+                "Message is already deleted."
+            }
+
+            messageRef.update(
+                mapOf(
+                    "text" to "This message was deleted",
+                    "deleted" to true,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
 
             Result.success(Unit)
         } catch (e: CancellationException) {
