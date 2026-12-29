@@ -8,7 +8,6 @@ const firebaseConfig = {
   projectId: "chitchat-4b3c4",
   storageBucket: "chitchat-4b3c4.firebasestorage.app",
   messagingSenderId: "114578930396",
-  appId: "1:114578930396:web:chitchat-web"
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
