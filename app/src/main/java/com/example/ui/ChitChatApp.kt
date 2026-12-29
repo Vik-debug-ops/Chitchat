@@ -57,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import android.net.Uri
+import com.google.firebase.firestore.FieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -167,6 +169,49 @@ fun ChitChatApp(
             onSignOut = {
                 val cm = CredentialManager.create(context)
                 signOutUser(cm, scope, onSignOutComplete = onSignedOut)
+            },
+            onApproveWebLink = { rawQr ->
+                scope.launch {
+                    try {
+                        val uri = Uri.parse(rawQr)
+                        require(uri.scheme == "chitchat" && uri.host == "link") {
+                            "This is not a ChitChat Web QR code."
+                        }
+                        val sessionId = uri.getQueryParameter("session")
+                            ?: error("Pairing code is missing.")
+                        val qrUid = uri.getQueryParameter("uid")
+                            ?: error("Account information is missing.")
+                        require(qrUid == uid) {
+                            "This QR belongs to a different ChitChat account."
+                        }
+                        require(sessionId.matches(Regex("^[a-f0-9]{64}$"))) {
+                            "Invalid pairing code."
+                        }
+                        val pairingRef = FirebaseFirestore.getInstance()
+                            .collection("web_pairing").document(sessionId)
+                        val snapshot = pairingRef.get().await()
+                        require(snapshot.exists() && snapshot.getString("uid") == uid) {
+                            "Pairing request not found."
+                        }
+                        require(snapshot.getString("status") == "pending") {
+                            "This QR has already been used or expired."
+                        }
+                        val expiresAt = snapshot.getTimestamp("expiresAt")
+                        require(expiresAt != null && expiresAt.toDate().time > System.currentTimeMillis()) {
+                            "QR expired. Refresh it on ChitChat Web."
+                        }
+                        pairingRef.update(
+                            mapOf(
+                                "status" to "linked",
+                                "linkedAt" to FieldValue.serverTimestamp(),
+                                "deviceLabel" to "Android device"
+                            )
+                        ).await()
+                        snackbarHostState.showSnackbar("ChitChat Web linked successfully.")
+                    } catch (error: Exception) {
+                        snackbarHostState.showSnackbar(error.localizedMessage ?: "Could not link device.")
+                    }
+                }
             }
         )
     } else {
