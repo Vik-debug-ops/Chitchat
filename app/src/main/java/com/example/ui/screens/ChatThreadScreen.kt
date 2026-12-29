@@ -502,14 +502,15 @@ fun ChatThreadScreen(
                                         isMine = isMine,
                                         showSenderName = showSenderName,
                                         isReadByPeer = isReadByAllPeers,
-                                        onTapOrLongPress = {
-                                            if (!msg.deleted) {
-                                                if (msg.messageType == "MEDIA" && !msg.mediaPath.isNullOrBlank()) {
-                                                    onOpenAttachment(msg)
-                                                } else {
-                                                    actionTarget = msg
-                                                }
+                                        onTap = {
+                                            if (!msg.deleted && msg.messageType == "MEDIA" && !msg.mediaPath.isNullOrBlank()) {
+                                                onOpenAttachment(msg)
+                                            } else if (!msg.deleted) {
+                                                actionTarget = msg
                                             }
+                                        },
+                                        onLongPress = {
+                                            if (!msg.deleted) actionTarget = msg
                                         },
                                         onSwipeReply = {
                                             if (!msg.deleted) onStartReply(msg)
@@ -949,7 +950,8 @@ private fun MessageBubble(
     isMine: Boolean,
     showSenderName: Boolean,
     isReadByPeer: Boolean,
-    onTapOrLongPress: () -> Unit,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
     onSwipeReply: () -> Unit
 ) {
     val ext = ChitChatThemeExtras.colors
@@ -1006,8 +1008,8 @@ private fun MessageBubble(
                     )
                 }
                 .combinedClickable(
-                    onClick = onTapOrLongPress,
-                    onLongClick = onTapOrLongPress
+                    onClick = onTap,
+                    onLongClick = onLongPress
                 )
         ) {
             Column(
@@ -1081,7 +1083,7 @@ private fun MessageBubble(
                                 .width(240.dp)
                                 .height(180.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(onClick = onTapOrLongPress)
+                                .clickable(onClick = onTap)
                         )
                     }
                     Row(
