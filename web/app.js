@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getFirestore, collection, query, where, onSnapshot, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { getFirestore, collection, query, where, onSnapshot, doc, addDoc, setDoc, updateDoc, serverTimestamp, Timestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import QRCode from "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDH1BrfNBZWTePhFnBv66s8cpOX0XruZcg",
@@ -30,6 +31,7 @@ $("sign-in").addEventListener("click", async () => {
   finally { $("sign-in").disabled = false; }
 });
 $("sign-out").addEventListener("click", () => signOut(auth));
+$("show-link").addEventListener("click", createPairingQr);
 $("composer").addEventListener("submit", sendMessage);
 
 onAuthStateChanged(auth, (user) => {
@@ -37,7 +39,7 @@ onAuthStateChanged(auth, (user) => {
   $("login").classList.toggle("hidden", !!user);
   $("workspace").classList.toggle("hidden", !user);
   if (!user) {
-    stopChats?.(); stopMessages?.();
+    stopChats?.(); stopMessages?.(); stopPairing?.(); clearTimeout(pairingTimer);
     stopChats = stopMessages = null;
     activeChat = null; chatCache = [];
     $("chat-list").replaceChildren();
@@ -50,6 +52,48 @@ onAuthStateChanged(auth, (user) => {
   observeChats(user.uid);
 });
 
+let stopPairing = null;
+let pairingTimer = null;
+async function createPairingQr() {
+  if (!activeUser) return;
+  stopPairing?.();
+  clearTimeout(pairingTimer);
+  const sessionId = Array.from(
+    crypto.getRandomValues(new Uint8Array(32)),
+    value => value.toString(16).padStart(2, "0")
+  ).join("");
+  await setDoc(doc(db, "web_pairing", sessionId), {
+    uid: activeUser.uid,
+    status: "pending",
+    createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + 120000),
+    browserLabel: (navigator.userAgent || "Browser").slice(0, 120)
+  });
+  const payload = "chitchat://link?session=" + sessionId + "&uid=" + activeUser.uid;
+  const modal = document.createElement("div");
+  modal.className = "qr-backdrop";
+  modal.innerHTML = '<section class="qr-card"><button class="qr-close" aria-label="Close">×</button><h2>Link a device</h2><p>On your Android phone, open Profile, tap Link a device, then scan this code.</p><canvas id="pair-qr"></canvas><strong id="pair-status">Waiting for phone approval…</strong><small>This code expires in 2 minutes. Never share it.</small></section>';
+  document.body.append(modal);
+  modal.querySelector(".qr-close").addEventListener("click", () => {
+    stopPairing?.();
+    stopPairing = null;
+    clearTimeout(pairingTimer);
+    modal.remove();
+  });
+  await QRCode.toCanvas(modal.querySelector("#pair-qr"), payload, { width: 220, margin: 2 });
+  stopPairing = onSnapshot(doc(db, "web_pairing", sessionId), snapshot => {
+    if (snapshot.data()?.status === "linked") {
+      modal.querySelector("#pair-status").textContent = "Phone linked successfully.";
+      modal.querySelector("small").textContent = "This browser is now linked to your ChitChat account.";
+      clearTimeout(pairingTimer);
+    }
+  }, showError);
+  pairingTimer = setTimeout(() => {
+    modal.querySelector("#pair-status").textContent = "QR expired. Close and create a new code.";
+    stopPairing?.();
+    stopPairing = null;
+  }, 120000);
+}
 function observeChats(uid) {
   stopChats?.();
   const q = query(collection(db, "chats"), where("memberUids", "array-contains", uid));
