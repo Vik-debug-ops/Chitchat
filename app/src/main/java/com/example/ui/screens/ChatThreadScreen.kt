@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
@@ -116,6 +117,7 @@ fun ChatThreadScreen(
     onBack: () -> Unit,
     onSendOrEdit: (String) -> Unit,
     onSendAttachment: (android.net.Uri) -> Unit,
+    onOpenAttachment: (Message) -> Unit,
     onCancelContext: () -> Unit,
     onStartReply: (Message) -> Unit,
     onStartEdit: (Message) -> Unit,
@@ -457,7 +459,11 @@ fun ChatThreadScreen(
                                         isReadByPeer = isReadByAllPeers,
                                         onTapOrLongPress = {
                                             if (!msg.deleted) {
-                                                actionTarget = msg
+                                                if (msg.messageType == "MEDIA" && !msg.mediaPath.isNullOrBlank()) {
+                                                    onOpenAttachment(msg)
+                                                } else {
+                                                    actionTarget = msg
+                                                }
                                             }
                                         },
                                         onSwipeReply = {
@@ -971,21 +977,55 @@ private fun MessageBubble(
                     }
                 }
 
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontStyle = if (message.deleted) {
-                            FontStyle.Italic
-                        } else {
-                            FontStyle.Normal
+                if (message.messageType == "MEDIA" && !message.deleted) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = when {
+                                        message.mediaMimeType.orEmpty().startsWith("image/") -> Icons.Rounded.Photo
+                                        message.mediaMimeType.orEmpty().startsWith("video/") -> Icons.Rounded.Videocam
+                                        else -> Icons.Rounded.AttachFile
+                                    },
+                                    contentDescription = "Attachment",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
-                    ),
-                    color = if (message.deleted) {
-                        ext.bubbleMeta
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = message.mediaName ?: message.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${(message.mediaSize / 1024).coerceAtLeast(1)} KB • Tap to download",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                )
+                } else {
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontStyle = if (message.deleted) FontStyle.Italic else FontStyle.Normal
+                        ),
+                        color = if (message.deleted) ext.bubbleMeta else MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
                 Spacer(Modifier.height(3.dp))
 
