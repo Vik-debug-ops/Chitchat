@@ -323,6 +323,18 @@ class ChitChatViewModel(
         }
     }
 
+    fun deleteConversation(chat: Chat) {
+        viewModelScope.launch {
+            val result = repository.deleteConversationForMe(chat.id)
+            result.onSuccess {
+                if (_selectedChatId.value == chat.id) closeChat()
+                _snackbarMessage.tryEmit("Conversation deleted from your chat list")
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't delete conversation")
+            }
+        }
+    }
+
     fun postStatus(caption: String, bgStyle: String, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
