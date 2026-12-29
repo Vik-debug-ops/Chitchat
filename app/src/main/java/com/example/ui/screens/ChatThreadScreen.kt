@@ -2,6 +2,8 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -112,6 +115,7 @@ fun ChatThreadScreen(
     showBackButton: Boolean = true,
     onBack: () -> Unit,
     onSendOrEdit: (String) -> Unit,
+    onSendAttachment: (android.net.Uri) -> Unit,
     onCancelContext: () -> Unit,
     onStartReply: (Message) -> Unit,
     onStartEdit: (Message) -> Unit,
@@ -125,6 +129,10 @@ fun ChatThreadScreen(
 ) {
     if (showBackButton) {
         BackHandler { onBack() }
+    }
+
+    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onSendAttachment(uri)
     }
 
     val focusManager = LocalFocusManager.current
@@ -555,6 +563,17 @@ fun ChatThreadScreen(
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        IconButton(
+                            onClick = { attachmentPicker.launch("*/*") },
+                            enabled = editingMessage == null
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AttachFile,
+                                contentDescription = "Attach photo, video or document",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
                         IconButton(
                             onClick = { showEmojiTray = !showEmojiTray },
                             modifier = Modifier.testTag("emoji_toggle_button")
