@@ -1,3 +1,4 @@
+
 package com.example.data
 
 import androidx.annotation.Keep
@@ -91,8 +92,10 @@ data class Chat(
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun isGroup(): Boolean = ChatType.safeValueOf(chatType) == ChatType.GROUP
+
     fun isSelfChat(currentUserId: String): Boolean =
-        !isGroup() && memberUids.distinct().size == 1 && memberUids.contains(currentUserId)
+        !isGroup() && memberUids.distinct().size == 1 &&
+            memberUids.contains(currentUserId)
 
     fun titleFor(currentUserId: String): String {
         if (isGroup()) return groupTitle?.takeIf { it.isNotBlank() } ?: "Group Chat"
@@ -137,6 +140,7 @@ data class Message(
     val readBy: List<String> = emptyList(),
     val edited: Boolean = false,
     val deleted: Boolean = false,
+    val deletedFor: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
