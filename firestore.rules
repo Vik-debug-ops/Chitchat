@@ -100,6 +100,10 @@ service cloud.firestore {
              data.memberColors.size() <= 20 &&
              (!('memberPhotos' in data) ||
                (data.memberPhotos is map && data.memberPhotos.size() <= 20)) &&
+             (!('clearedAt' in data) ||
+               (data.clearedAt is map && data.clearedAt.size() <= 20)) &&
+             (!('hiddenFor' in data) ||
+               isValidBoundedUidList(data.hiddenFor, 0, 20)) &&
              (data.chatType == 'DIRECT' || data.chatType == 'GROUP') &&
              isValidOptionalString(data, 'groupTitle', 80) &&
              data.createdBy is string &&
@@ -163,6 +167,8 @@ service cloud.firestore {
              isValidOptionalString(data, 'replyToSender', 80) &&
              (!('reactions' in data) ||
                (data.reactions is map && data.reactions.size() <= 20)) &&
+             (!('deletedFor' in data) ||
+               isValidBoundedUidList(data.deletedFor, 0, 20)) &&
              isValidBoundedUidList(data.readBy, 1, 20) &&
              data.edited is bool &&
              data.deleted is bool &&
@@ -349,7 +355,7 @@ service cloud.firestore {
           'memberPhotos', 'chatType', 'groupTitle',
           'createdBy', 'lastMessageText', 'lastMessageSenderId',
           'lastMessageType', 'lastMessageAt', 'unreadCounts',
-          'createdAt', 'updatedAt'
+          'clearedAt', 'hiddenFor', 'createdAt', 'updatedAt'
         ]) &&
         isValidChat(incoming());
 
@@ -364,7 +370,7 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly([
             'lastMessageText', 'lastMessageSenderId',
             'lastMessageType', 'lastMessageAt',
-            'unreadCounts', 'updatedAt'
+            'unreadCounts', 'hiddenFor', 'clearedAt', 'updatedAt'
           ]) ||
           incoming().diff(existing()).affectedKeys().hasOnly([
             'memberNames', 'memberColors',
@@ -411,7 +417,7 @@ service cloud.firestore {
           incoming().keys().hasOnly([
             'chatId', 'senderId', 'senderName', 'memberUids',
             'text', 'messageType', 'replyToId', 'replyToText',
-            'replyToSender', 'reactions', 'readBy', 'edited',
+            'replyToSender', 'reactions', 'readBy', 'deletedFor', 'edited',
             'deleted', 'mediaPath', 'mediaName', 'mediaMimeType',
             'mediaSize', 'createdAt', 'updatedAt'
           ]) &&
@@ -436,7 +442,7 @@ service cloud.firestore {
               ])
             ) ||
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'reactions', 'readBy', 'updatedAt'
+              'reactions', 'readBy', 'deletedFor', 'updatedAt'
             ])
           );
 
