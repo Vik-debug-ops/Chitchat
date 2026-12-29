@@ -70,6 +70,8 @@ import com.example.auth.signOutUser
 import com.example.data.CallType
 import com.example.data.ChatRepository
 import com.example.data.MainTab
+import com.example.data.Message
+import com.example.data.MediaStorage
 import com.example.data.PublicProfile
 import com.example.data.UiState
 import com.example.ui.components.EmptyStatePanel
@@ -86,6 +88,7 @@ import com.example.viewmodel.ChitChatViewModel
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 @Composable
 fun ChitChatApp(
@@ -197,6 +200,30 @@ fun ChitChatApp(
                                     error.message ?: "File upload failed",
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
+                            }
+                        }
+                    },
+                    onOpenAttachment = { message: Message ->
+                        scope.launch {
+                            try {
+                                val token = currentUser.getIdToken(false).await().token
+                                    ?: throw IllegalStateException("Sign-in expired. Please sign in again.")
+                                val mediaPath = message.mediaPath
+                                    ?: throw IllegalStateException("Attachment path is missing.")
+                                val signedUrl = MediaStorage.downloadUrl(mediaPath, openChat.id, token)
+                                val request = android.app.DownloadManager.Request(android.net.Uri.parse(signedUrl))
+                                    .setTitle(message.mediaName ?: "ChitChat attachment")
+                                    .setDescription("Downloading from ChitChat")
+                                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    .setDestinationInExternalPublicDir(
+                                        android.os.Environment.DIRECTORY_DOWNLOADS,
+                                        "ChitChat/" + (message.mediaName ?: "attachment").replace("/", "_")
+                                    )
+                                val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                                manager.enqueue(request)
+                                android.widget.Toast.makeText(context, "Download started. Check Downloads/ChitChat.", android.widget.Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                android.widget.Toast.makeText(context, error.message ?: "Download failed", android.widget.Toast.LENGTH_LONG).show()
                             }
                         }
                     },
@@ -446,6 +473,30 @@ fun ChitChatApp(
                                     error.message ?: "File upload failed",
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
+                            }
+                        }
+                    },
+                    onOpenAttachment = { message: Message ->
+                        scope.launch {
+                            try {
+                                val token = currentUser.getIdToken(false).await().token
+                                    ?: throw IllegalStateException("Sign-in expired. Please sign in again.")
+                                val mediaPath = message.mediaPath
+                                    ?: throw IllegalStateException("Attachment path is missing.")
+                                val signedUrl = MediaStorage.downloadUrl(mediaPath, openChat.id, token)
+                                val request = android.app.DownloadManager.Request(android.net.Uri.parse(signedUrl))
+                                    .setTitle(message.mediaName ?: "ChitChat attachment")
+                                    .setDescription("Downloading from ChitChat")
+                                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    .setDestinationInExternalPublicDir(
+                                        android.os.Environment.DIRECTORY_DOWNLOADS,
+                                        "ChitChat/" + (message.mediaName ?: "attachment").replace("/", "_")
+                                    )
+                                val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                                manager.enqueue(request)
+                                android.widget.Toast.makeText(context, "Download started. Check Downloads/ChitChat.", android.widget.Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                android.widget.Toast.makeText(context, error.message ?: "Download failed", android.widget.Toast.LENGTH_LONG).show()
                             }
                         }
                     },
