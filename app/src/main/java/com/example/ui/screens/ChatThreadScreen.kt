@@ -1,3 +1,4 @@
+
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +92,7 @@ import com.example.ui.components.sameCalendarDay
 import com.example.ui.theme.ChitChatThemeExtras
 
 private val QuickReactions = listOf("ðŸ‘", "â¤ï¸", "ðŸ˜‚", "ðŸ˜®", "ðŸ˜¢", "ðŸ™")
+
 private val EmojiTrayItems = listOf(
     "ðŸ˜€", "ðŸ˜", "ðŸ˜‚", "ðŸ¤£", "ðŸ˜Š", "ðŸ˜", "ðŸ¥°", "ðŸ˜Ž", "ðŸ¤©", "ðŸ™",
     "ðŸ‘", "ðŸ‘Ž", "ðŸ‘", "ðŸ”¥", "ðŸŽ‰", "ðŸ’¯", "â¤ï¸", "âœ¨", "ðŸ¤”", "ðŸ˜´",
@@ -111,6 +115,7 @@ fun ChatThreadScreen(
     onStartEdit: (Message) -> Unit,
     onReact: (Message, String) -> Unit,
     onDeleteMessage: (Message) -> Unit,
+    onDeleteForMe: (Message) -> Unit,
     onMarkRead: (Chat, List<Message>) -> Unit,
     onStartCall: (CallType) -> Unit,
     onNotify: (String) -> Unit,
@@ -119,8 +124,9 @@ fun ChatThreadScreen(
     if (showBackButton) {
         BackHandler { onBack() }
     }
+
     val focusManager = LocalFocusManager.current
-val keyboardController = LocalSoftwareKeyboardController.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val ext = ChitChatThemeExtras.colors
     val clipboard = LocalClipboardManager.current
@@ -131,6 +137,9 @@ val keyboardController = LocalSoftwareKeyboardController.current
     var showSearch by remember(chat.id) { mutableStateOf(false) }
     var searchTerm by remember(chat.id) { mutableStateOf("") }
     var actionTarget by remember { mutableStateOf<Message?>(null) }
+
+    var deleteConfirmationTarget by remember { mutableStateOf<Message?>(null) }
+    var deleteForEveryoneSelected by remember { mutableStateOf(false) }
 
     LaunchedEffect(editingMessage?.id) {
         if (editingMessage != null) {
@@ -160,7 +169,6 @@ val keyboardController = LocalSoftwareKeyboardController.current
             .background(ext.chatBackground)
             .imePadding()
     ) {
-        // Top Header Bar
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = 2.dp,
@@ -180,8 +188,12 @@ val keyboardController = LocalSoftwareKeyboardController.current
                             showSearch = false
                             searchTerm = ""
                         }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Close search")
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Close search"
+                            )
                         }
+
                         Box(modifier = Modifier.weight(1f)) {
                             if (searchTerm.isEmpty()) {
                                 Text(
@@ -190,6 +202,7 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+
                             BasicTextField(
                                 value = searchTerm,
                                 onValueChange = { searchTerm = it },
@@ -201,6 +214,7 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
+
                         if (searchTerm.isNotEmpty()) {
                             IconButton(onClick = { searchTerm = "" }) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Clear")
@@ -228,6 +242,7 @@ val keyboardController = LocalSoftwareKeyboardController.current
                         } else {
                             Spacer(Modifier.width(12.dp))
                         }
+
                         UserAvatar(
                             name = chatTitle,
                             colorHex = chat.avatarColorFor(currentUserId),
@@ -235,7 +250,9 @@ val keyboardController = LocalSoftwareKeyboardController.current
                             size = 40.dp,
                             isGroup = chat.isGroup()
                         )
+
                         Spacer(Modifier.width(10.dp))
+
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = chatTitle,
@@ -244,6 +261,7 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
@@ -252,6 +270,7 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+
                         if (!chat.isSelfChat(currentUserId)) {
                             IconButton(
                                 onClick = { onStartCall(CallType.VIDEO) },
@@ -262,6 +281,7 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                     contentDescription = "Video call"
                                 )
                             }
+
                             IconButton(
                                 onClick = { onStartCall(CallType.VOICE) },
                                 modifier = Modifier.testTag("voice_call_button")
@@ -272,19 +292,26 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                 )
                             }
                         }
+
                         IconButton(
                             onClick = { showSearch = true },
                             modifier = Modifier.testTag("in_chat_search_button")
                         ) {
-                            Icon(Icons.Rounded.Search, contentDescription = "Search messages")
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = "Search messages"
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Wallpaper + Message List
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
             AsyncImage(
                 model = R.drawable.img_chat_wallpaper,
                 contentDescription = null,
@@ -296,12 +323,16 @@ val keyboardController = LocalSoftwareKeyboardController.current
 
             when (messagesState) {
                 is UiState.Loading -> CenteredLoadingPanel()
+
                 is UiState.Error -> ErrorBannerPanel(messagesState.message)
+
                 is UiState.Success -> {
                     val displayed = remember(messagesState.data, searchTerm) {
                         val q = searchTerm.trim().lowercase()
                         if (q.isEmpty()) messagesState.data
-                        else messagesState.data.filter { it.text.lowercase().contains(q) }
+                        else messagesState.data.filter {
+                            it.text.lowercase().contains(q)
+                        }
                     }
 
                     if (displayed.isEmpty()) {
@@ -317,24 +348,38 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                 tonalElevation = 1.dp
                             ) {
                                 Text(
-                                    text = if (searchTerm.isNotBlank()) "No messages match \"$searchTerm\""
-                                    else "Say hello to start chatting!",
+                                    text = if (searchTerm.isNotBlank()) {
+                                        "No messages match \"$searchTerm\""
+                                    } else {
+                                        "Say hello to start chatting!"
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                                    modifier = Modifier.padding(
+                                        horizontal = 18.dp,
+                                        vertical = 12.dp
+                                    )
                                 )
                             }
                         }
                     } else {
                         LazyColumn(
                             state = listState,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = 10.dp,
+                                vertical = 10.dp
+                            ),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            itemsIndexed(displayed, key = { _, m -> m.id }) { index, msg ->
+                            itemsIndexed(
+                                displayed,
+                                key = { _, m -> m.id }
+                            ) { index, msg ->
                                 val prev = displayed.getOrNull(index - 1)
-                                val showDayPill = prev == null || !sameCalendarDay(prev.createdAt, msg.createdAt)
+                                val showDayPill =
+                                    prev == null || !sameCalendarDay(prev.createdAt, msg.createdAt)
+
                                 if (showDayPill) {
                                     Box(
                                         modifier = Modifier
@@ -351,7 +396,10 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                                 text = formatDayHeader(msg.createdAt),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                                modifier = Modifier.padding(
+                                                    horizontal = 12.dp,
+                                                    vertical = 5.dp
+                                                )
                                             )
                                         }
                                     }
@@ -372,22 +420,36 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                                 text = msg.text,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                                modifier = Modifier.padding(
+                                                    horizontal = 12.dp,
+                                                    vertical = 5.dp
+                                                )
                                             )
                                         }
                                     }
                                 } else {
                                     val isMine = msg.senderId == currentUserId
-                                    val showSenderName = chat.isGroup() && !isMine && (prev == null || prev.senderId != msg.senderId)
-                                    val isReadByAllPeers = if (chat.isSelfChat(currentUserId)) true
-                                    else chat.memberUids.filter { it != currentUserId }.all { msg.readBy.contains(it) }
+                                    val showSenderName =
+                                        chat.isGroup() &&
+                                            !isMine &&
+                                            (prev == null || prev.senderId != msg.senderId)
+
+                                    val isReadByAllPeers =
+                                        if (chat.isSelfChat(currentUserId)) true
+                                        else chat.memberUids
+                                            .filter { it != currentUserId }
+                                            .all { msg.readBy.contains(it) }
 
                                     MessageBubble(
                                         message = msg,
                                         isMine = isMine,
                                         showSenderName = showSenderName,
                                         isReadByPeer = isReadByAllPeers,
-                                        onTapOrLongPress = { actionTarget = msg }
+                                        onTapOrLongPress = {
+                                            if (!msg.deleted) {
+                                                actionTarget = msg
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -397,7 +459,6 @@ val keyboardController = LocalSoftwareKeyboardController.current
             }
         }
 
-        // Bottom Composer Area
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -405,8 +466,9 @@ val keyboardController = LocalSoftwareKeyboardController.current
                 .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
-            // Reply / Edit context bar
-            AnimatedVisibility(visible = replyingTo != null || editingMessage != null) {
+            AnimatedVisibility(
+                visible = replyingTo != null || editingMessage != null
+            ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -418,7 +480,12 @@ val keyboardController = LocalSoftwareKeyboardController.current
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(
+                                start = 12.dp,
+                                end = 4.dp,
+                                top = 8.dp,
+                                bottom = 8.dp
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -428,15 +495,21 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(MaterialTheme.colorScheme.primary)
                         )
+
                         Spacer(Modifier.width(10.dp))
+
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (editingMessage != null) "Editing message"
-                                else replyingTo?.senderName ?: "",
+                                text = if (editingMessage != null) {
+                                    "Editing message"
+                                } else {
+                                    replyingTo?.senderName ?: ""
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
+
                             Text(
                                 text = (editingMessage?.text ?: replyingTo?.text).orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
@@ -445,17 +518,21 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+
                         IconButton(onClick = {
                             if (editingMessage != null) draft = ""
                             onCancelContext()
                         }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Cancel", modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "Cancel",
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
             }
 
-            // Input Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom
@@ -480,10 +557,14 @@ val keyboardController = LocalSoftwareKeyboardController.current
                             Icon(
                                 imageVector = Icons.Rounded.EmojiEmotions,
                                 contentDescription = "Emoji picker",
-                                tint = if (showEmojiTray) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (showEmojiTray) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
+
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -496,9 +577,12 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+
                             BasicTextField(
                                 value = draft,
-                                onValueChange = { if (it.length <= 2000) draft = it },
+                                onValueChange = {
+                                    if (it.length <= 2000) draft = it
+                                },
                                 maxLines = 5,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                                     color = MaterialTheme.colorScheme.onSurface
@@ -509,6 +593,7 @@ val keyboardController = LocalSoftwareKeyboardController.current
                                     .testTag("message_input")
                             )
                         }
+
                         Spacer(Modifier.width(8.dp))
                     }
                 }
@@ -535,8 +620,16 @@ val keyboardController = LocalSoftwareKeyboardController.current
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (editingMessage != null) Icons.Rounded.Edit else Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = if (editingMessage != null) "Save edit" else "Send message",
+                            imageVector = if (editingMessage != null) {
+                                Icons.Rounded.Edit
+                            } else {
+                                Icons.AutoMirrored.Rounded.Send
+                            },
+                            contentDescription = if (editingMessage != null) {
+                                "Save edit"
+                            } else {
+                                "Send message"
+                            },
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(22.dp)
                         )
@@ -544,7 +637,6 @@ val keyboardController = LocalSoftwareKeyboardController.current
                 }
             }
 
-            // Quick Emoji Drawer
             AnimatedVisibility(visible = showEmojiTray) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -555,7 +647,10 @@ val keyboardController = LocalSoftwareKeyboardController.current
                         .padding(top = 6.dp)
                 ) {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = 10.dp,
+                            vertical = 10.dp
+                        ),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(EmojiTrayItems) { emoji ->
@@ -578,11 +673,12 @@ val keyboardController = LocalSoftwareKeyboardController.current
         }
     }
 
-    // Message Action Bottom Sheet
     val target = actionTarget
+
     if (target != null && !target.deleted) {
         val sheetState = rememberModalBottomSheetState()
         val isMine = target.senderId == currentUserId
+
         ModalBottomSheet(
             onDismissRequest = { actionTarget = null },
             sheetState = sheetState
@@ -593,7 +689,6 @@ val keyboardController = LocalSoftwareKeyboardController.current
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp)
             ) {
-                // Quick Emoji Reactions Row
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -607,9 +702,14 @@ val keyboardController = LocalSoftwareKeyboardController.current
                     ) {
                         QuickReactions.forEach { emoji ->
                             val selected = target.reactions[currentUserId] == emoji
+
                             Surface(
                                 shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    Color.Transparent
+                                },
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
@@ -628,31 +728,110 @@ val keyboardController = LocalSoftwareKeyboardController.current
 
                 Spacer(Modifier.height(14.dp))
 
-                ActionSheetRow(Icons.AutoMirrored.Rounded.Reply, "Reply") {
+                ActionSheetRow(
+                    Icons.AutoMirrored.Rounded.Reply,
+                    "Reply"
+                ) {
                     onStartReply(target)
                     actionTarget = null
                 }
-                ActionSheetRow(Icons.Rounded.ContentCopy, "Copy text") {
+
+                ActionSheetRow(
+                    Icons.Rounded.ContentCopy,
+                    "Copy text"
+                ) {
                     clipboard.setText(AnnotatedString(target.text))
                     onNotify("Copied to clipboard")
                     actionTarget = null
                 }
+
                 if (isMine) {
-                    ActionSheetRow(Icons.Rounded.Edit, "Edit message") {
+                    ActionSheetRow(
+                        Icons.Rounded.Edit,
+                        "Edit message"
+                    ) {
                         onStartEdit(target)
                         actionTarget = null
                     }
+                }
+
+                ActionSheetRow(
+                    icon = Icons.Rounded.DeleteOutline,
+                    label = "Delete for me",
+                    tint = MaterialTheme.colorScheme.error
+                ) {
+                    deleteConfirmationTarget = target
+                    deleteForEveryoneSelected = false
+                    actionTarget = null
+                }
+
+                if (isMine) {
                     ActionSheetRow(
                         icon = Icons.Rounded.DeleteOutline,
                         label = "Delete for everyone",
                         tint = MaterialTheme.colorScheme.error
                     ) {
-                        onDeleteMessage(target)
+                        deleteConfirmationTarget = target
+                        deleteForEveryoneSelected = true
                         actionTarget = null
                     }
                 }
             }
         }
+    }
+
+    val deleteTarget = deleteConfirmationTarget
+
+    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = {
+                deleteConfirmationTarget = null
+            },
+            title = {
+                Text(
+                    if (deleteForEveryoneSelected) {
+                        "Delete for everyone?"
+                    } else {
+                        "Delete for me?"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    if (deleteForEveryoneSelected) {
+                        "This message will be deleted for everyone in this chat."
+                    } else {
+                        "This message will be deleted only from your chat."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (deleteForEveryoneSelected) {
+                            onDeleteMessage(deleteTarget)
+                        } else {
+                            onDeleteForMe(deleteTarget)
+                        }
+                        deleteConfirmationTarget = null
+                    }
+                ) {
+                    Text(
+                        "Delete",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        deleteConfirmationTarget = null
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
@@ -666,6 +845,7 @@ private fun MessageBubble(
 ) {
     val ext = ChitChatThemeExtras.colors
     val bubbleColor = if (isMine) ext.outgoingBubble else ext.incomingBubble
+
     val bubbleShape = RoundedCornerShape(
         topStart = if (isMine) 14.dp else 4.dp,
         topEnd = if (isMine) 4.dp else 14.dp,
@@ -689,7 +869,12 @@ private fun MessageBubble(
                     onLongClick = onTapOrLongPress
                 )
         ) {
-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = 10.dp,
+                    vertical = 7.dp
+                )
+            ) {
                 if (showSenderName) {
                     Text(
                         text = message.senderName,
@@ -708,7 +893,12 @@ private fun MessageBubble(
                             .fillMaxWidth()
                             .padding(bottom = 5.dp)
                     ) {
-                        Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 8.dp,
+                                vertical = 5.dp
+                            )
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .width(3.dp)
@@ -716,7 +906,9 @@ private fun MessageBubble(
                                     .clip(RoundedCornerShape(2.dp))
                                     .background(MaterialTheme.colorScheme.primary)
                             )
+
                             Spacer(Modifier.width(7.dp))
+
                             Column {
                                 Text(
                                     text = message.replyToSender ?: "Message",
@@ -724,6 +916,7 @@ private fun MessageBubble(
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
+
                                 Text(
                                     text = message.replyToText,
                                     style = MaterialTheme.typography.bodySmall,
@@ -739,13 +932,21 @@ private fun MessageBubble(
                 Text(
                     text = message.text,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontStyle = if (message.deleted) FontStyle.Italic else FontStyle.Normal
+                        fontStyle = if (message.deleted) {
+                            FontStyle.Italic
+                        } else {
+                            FontStyle.Normal
+                        }
                     ),
-                    color = if (message.deleted) ext.bubbleMeta
-                    else MaterialTheme.colorScheme.onSurface
+                    color = if (message.deleted) {
+                        ext.bubbleMeta
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
                 )
 
                 Spacer(Modifier.height(3.dp))
+
                 Row(
                     modifier = Modifier.align(Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
@@ -757,11 +958,13 @@ private fun MessageBubble(
                             color = ext.bubbleMeta
                         )
                     }
+
                     Text(
                         text = formatMessageTime(message.createdAt),
                         style = MaterialTheme.typography.labelSmall,
                         color = ext.bubbleMeta
                     )
+
                     if (isMine && !message.deleted) {
                         Spacer(Modifier.width(4.dp))
                         MessageReadTicks(isReadByPeer = isReadByPeer)
@@ -772,6 +975,7 @@ private fun MessageBubble(
 
         if (message.reactions.isNotEmpty() && !message.deleted) {
             val grouped = message.reactions.values.groupingBy { it }.eachCount()
+
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -781,7 +985,10 @@ private fun MessageBubble(
                     .padding(top = 2.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(
+                        horizontal = 6.dp,
+                        vertical = 2.dp
+                    ),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     grouped.forEach { (emoji, count) ->
@@ -811,8 +1018,14 @@ private fun ActionSheetRow(
             .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint)
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint
+        )
+
         Spacer(Modifier.width(16.dp))
+
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
