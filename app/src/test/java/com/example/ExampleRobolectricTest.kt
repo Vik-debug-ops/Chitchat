@@ -1,21 +1,18 @@
 package com.example
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
-import org.junit.Assert.assertTrue
+import com.example.data.MessageType
+import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class ExampleRobolectricTest {
+class MessageTypeUnitTest {
 
-  @Test
-  fun `read string from context`() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val appName = context.getString(R.string.app_name)
-    assertTrue("Expected non-blank app_name", appName.isNotBlank())
-  }
+    @Test
+    fun mediaMessageTypeIsRecognized() {
+        assertEquals(MessageType.MEDIA, MessageType.safeValueOf("MEDIA"))
+    }
+
+    @Test
+    fun unknownMessageTypeFallsBackToText() {
+        assertEquals(MessageType.TEXT, MessageType.safeValueOf("UNKNOWN"))
+    }
 }
