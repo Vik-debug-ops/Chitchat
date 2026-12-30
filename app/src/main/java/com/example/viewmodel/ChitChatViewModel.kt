@@ -82,6 +82,8 @@ class ChitChatViewModel(
     private var webRtcClient: WebRtcCallClient? = null
     private val _incomingCall = MutableStateFlow<CallSignal?>(null)
     val incomingCall: StateFlow<CallSignal?> = _incomingCall.asStateFlow()
+    private var latestIncomingCalls: List<CallSignal> = emptyList()
+    private var requestedIncomingCallId: String? = null
     private val _remoteVideoTrack = MutableStateFlow<VideoTrack?>(null)
     val remoteVideoTrack: StateFlow<VideoTrack?> = _remoteVideoTrack.asStateFlow()
     private val _callEglContext = MutableStateFlow<EglBase.Context?>(null)
@@ -90,7 +92,9 @@ class ChitChatViewModel(
     init {
         viewModelScope.launch {
             callSignaling.observeIncomingCalls(currentUserId).collect { calls ->
-                _incomingCall.value = calls.firstOrNull()
+                latestIncomingCalls = calls
+                _incomingCall.value = calls.firstOrNull { it.id == requestedIncomingCallId }
+                    ?: if (requestedIncomingCallId == null) calls.firstOrNull() else null
             }
         }
         if (firebaseUser != null) {
@@ -198,6 +202,12 @@ class ChitChatViewModel(
             discoverable = true,
             online = true
         )
+    }
+
+    fun focusIncomingCall(callId: String) {
+        if (callId.isBlank()) return
+        requestedIncomingCallId = callId
+        _incomingCall.value = latestIncomingCalls.firstOrNull { it.id == callId }
     }
 
     fun updateSearchQuery(query: String) {
