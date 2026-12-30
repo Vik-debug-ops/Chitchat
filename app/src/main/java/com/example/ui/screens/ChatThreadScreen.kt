@@ -639,7 +639,7 @@ fun ChatThreadScreen(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp,
                     shadowElevation = 1.dp,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).animateContentSize()
                 ) {
                     Row(
                         modifier = Modifier
@@ -698,6 +698,7 @@ fun ChatThreadScreen(
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 24.dp, max = 112.dp)
                                     .testTag("message_input")
                             )
                         }
