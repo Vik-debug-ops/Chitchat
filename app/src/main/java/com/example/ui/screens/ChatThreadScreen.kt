@@ -192,6 +192,7 @@ fun ChatThreadScreen(
 
     var deleteConfirmationTarget by remember { mutableStateOf<Message?>(null) }
     var deleteForEveryoneSelected by remember { mutableStateOf(false) }
+    var memberPendingRemoval by remember(chat.id) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(editingMessage?.id) {
         if (editingMessage != null) {
@@ -801,22 +802,36 @@ fun ChatThreadScreen(
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    UserAvatar(
-                        name = chat.titleFor(currentUserId),
-                        colorHex = chat.avatarColorFor(currentUserId),
-                        size = 76.dp
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        chat.titleFor(currentUserId),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "${chat.memberUids.size} participants",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 18.dp, horizontal = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            UserAvatar(
+                                name = chat.titleFor(currentUserId),
+                                colorHex = chat.avatarColorFor(currentUserId),
+                                size = 76.dp
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                chat.titleFor(currentUserId),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "${chat.memberUids.size} participants",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(18.dp))
                     if (isGroupAdmin) {
                         OutlinedTextField(
@@ -873,7 +888,7 @@ fun ChatThreadScreen(
                                 )
                             }
                             if (isGroupAdmin && memberId != currentUserId) {
-                                TextButton(onClick = { onRemoveGroupMember(memberId) }) {
+                                TextButton(onClick = { memberPendingRemoval = memberId }) {
                                     Text("Remove", color = MaterialTheme.colorScheme.error)
                                 }
                             }
@@ -886,9 +901,14 @@ fun ChatThreadScreen(
                 if (isGroupAdmin) {
                     TextButton(
                         onClick = {
-                            onRenameGroup(editedGroupTitle)
+                            val cleanedTitle = editedGroupTitle.trim()
+                            if (cleanedTitle.isNotEmpty() && cleanedTitle != chat.groupTitle.orEmpty()) {
+                                onRenameGroup(cleanedTitle)
+                            }
                             showGroupInfo = false
-                        }
+                        },
+                        enabled = editedGroupTitle.isNotBlank() &&
+                            editedGroupTitle.trim() != chat.groupTitle.orEmpty()
                     ) { Text("Save name") }
                 } else {
                     TextButton(onClick = { showGroupInfo = false }) { Text("Close") }
@@ -897,6 +917,30 @@ fun ChatThreadScreen(
             dismissButton = {
                 if (isGroupAdmin) {
                     TextButton(onClick = { showGroupInfo = false }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
+    memberPendingRemoval?.let { memberId ->
+        val memberName = chat.memberNames[memberId]?.takeIf { it.isNotBlank() } ?: "this member"
+        AlertDialog(
+            onDismissRequest = { memberPendingRemoval = null },
+            title = { Text("Remove group member?") },
+            text = { Text("$memberName will no longer be part of this group.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        memberPendingRemoval = null
+                        onRemoveGroupMember(memberId)
+                    }
+                ) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { memberPendingRemoval = null }) {
+                    Text("Cancel")
                 }
             }
         )

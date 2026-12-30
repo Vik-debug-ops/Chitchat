@@ -180,7 +180,7 @@ fun CallsTab(
                                 ) {
                                     items(otherContacts, key = { "quick_call_${it.userId}" }) { peer ->
                                         Column(
-                                            modifier = Modifier.width(84.dp),
+                                            modifier = Modifier.width(100.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
                                             UserAvatar(
@@ -214,7 +214,7 @@ fun CallsTab(
                                                 }
                                                 IconButton(
                                                     onClick = { onCallContact(peer, CallType.VIDEO) },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         Icons.Rounded.Videocam,
