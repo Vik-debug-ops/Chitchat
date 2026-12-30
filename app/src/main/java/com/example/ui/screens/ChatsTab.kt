@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -292,15 +294,19 @@ private fun ChatListRow(
     val otherMembers = chat.memberUids.filterNot { it == currentUserId }
     val peerRead = sentByMe && otherMembers.isNotEmpty() &&
         otherMembers.all { it in chat.lastMessageReadBy }
-    val rowBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-    else MaterialTheme.colorScheme.background
+    val rowBg by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        else MaterialTheme.colorScheme.background,
+        label = "chat-row-selection"
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowBg)
+            .animateContentSize()
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 13.dp)
             .testTag("chat_row_${chat.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -308,7 +314,7 @@ private fun ChatListRow(
             name = title,
             colorHex = chat.avatarColorFor(currentUserId),
             photoUrl = chat.avatarPhotoFor(currentUserId),
-            size = 52.dp,
+            size = 54.dp,
             isGroup = chat.isGroup()
         )
         Spacer(Modifier.width(14.dp))
