@@ -191,9 +191,11 @@ class WebRtcCallClient(
             }
         }) ?: error("Could not create a WebRTC connection.")
 
-        audioSource = factory.createAudioSource(MediaConstraints())
-        audioTrack = factory.createAudioTrack("chitchat-audio", audioSource)
-        peer?.addTrack(audioTrack, listOf("chitchat-stream"))
+        val source = factory.createAudioSource(MediaConstraints())
+        audioSource = source
+        val track = factory.createAudioTrack("chitchat-audio", source)
+        audioTrack = track
+        peer?.addTrack(track, listOf("chitchat-stream"))
 
         if (callType == CallType.VIDEO) {
             createLocalVideoTrack()
@@ -208,12 +210,15 @@ class WebRtcCallClient(
         val capturer = enumerator.createCapturer(cameraName, null) as? CameraVideoCapturer
             ?: throw IllegalStateException("Could not open the camera.")
         cameraCapturer = capturer
-        videoSource = factory.createVideoSource(false)
-        textureHelper = SurfaceTextureHelper.create("ChitChatCamera", egl.eglBaseContext)
-        capturer.initialize(textureHelper, appContext, videoSource!!.capturerObserver)
+        val source = factory.createVideoSource(false)
+        videoSource = source
+        val helper = SurfaceTextureHelper.create("ChitChatCamera", egl.eglBaseContext)
+        textureHelper = helper
+        capturer.initialize(helper, appContext, source.capturerObserver)
         capturer.startCapture(640, 480, 24)
-        videoTrack = factory.createVideoTrack("chitchat-video", videoSource)
-        peer?.addTrack(videoTrack, listOf("chitchat-stream"))
+        val track = factory.createVideoTrack("chitchat-video", source)
+        videoTrack = track
+        peer?.addTrack(track, listOf("chitchat-stream"))
     }
 
     private suspend fun createDescription(offer: Boolean): SessionDescription =
