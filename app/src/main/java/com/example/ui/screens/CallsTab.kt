@@ -114,9 +114,12 @@ fun CallsTab(
                 shape = RoundedCornerShape(20.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = ext.pillBackground,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ),
-                border = null
+                border = null,
+                modifier = Modifier.testTag("calls_filter_all")
             )
             FilterChip(
                 selected = showMissedOnly,
@@ -125,9 +128,12 @@ fun CallsTab(
                 shape = RoundedCornerShape(20.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = ext.pillBackground,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ),
-                border = null
+                border = null,
+                modifier = Modifier.testTag("calls_filter_missed")
             )
         }
 
