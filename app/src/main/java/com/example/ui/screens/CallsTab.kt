@@ -98,10 +98,10 @@ fun CallsTab(
             .background(MaterialTheme.colorScheme.background)
     ) {
         Text(
-            text = "Calls",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            text = "CALL HISTORY",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
         Row(
             modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
@@ -179,7 +179,7 @@ fun CallsTab(
                                 ) {
                                     items(otherContacts, key = { "quick_call_${it.userId}" }) { peer ->
                                         Column(
-                                            modifier = Modifier.width(76.dp),
+                                            modifier = Modifier.width(84.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
                                             UserAvatar(
@@ -202,13 +202,13 @@ fun CallsTab(
                                             ) {
                                                 IconButton(
                                                     onClick = { onCallContact(peer, CallType.VOICE) },
-                                                    modifier = Modifier.size(36.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(
                                                         Icons.Rounded.Call,
                                                         contentDescription = "Voice call ${peer.displayName}",
                                                         tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(19.dp)
+                                                        modifier = Modifier.size(20.dp)
                                                     )
                                                 }
                                                 IconButton(
@@ -416,7 +416,7 @@ fun IncomingCallDialog(
                         Surface(
                             shape = CircleShape,
                             color = CallRed,
-                            modifier = Modifier.size(68.dp).clip(CircleShape).clickable(onClick = onDecline)
+                            modifier = Modifier.size(76.dp).clip(CircleShape).clickable(onClick = onDecline)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.CallEnd, contentDescription = "Decline call", tint = Color.White, modifier = Modifier.size(28.dp))
@@ -429,7 +429,7 @@ fun IncomingCallDialog(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(68.dp).clip(CircleShape).clickable(onClick = onAnswer)
+                            modifier = Modifier.size(76.dp).clip(CircleShape).clickable(onClick = onAnswer)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(

@@ -179,7 +179,7 @@ fun ProfileSettingsScreen(
                 .widthIn(max = 560.dp)
                 .align(Alignment.CenterHorizontally)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             UserAvatar(
@@ -418,7 +418,7 @@ fun ProfileSettingsScreen(
                                 Text(device.label, style = MaterialTheme.typography.titleSmall)
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    "Linked: ${device.linkedAt}",
+                                    "Linked ${device.linkedAt}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

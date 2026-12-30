@@ -104,10 +104,10 @@ fun UpdatesTab(
             .background(MaterialTheme.colorScheme.background)
     ) {
         Text(
-            text = "Status",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            text = "MY STATUS",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
 
         // My Status Header Row

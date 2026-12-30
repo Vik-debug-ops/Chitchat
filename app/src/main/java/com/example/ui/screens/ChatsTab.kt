@@ -306,7 +306,7 @@ private fun ChatListRow(
             .background(rowBg)
             .animateContentSize()
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 13.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("chat_row_${chat.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -314,10 +314,10 @@ private fun ChatListRow(
             name = title,
             colorHex = chat.avatarColorFor(currentUserId),
             photoUrl = chat.avatarPhotoFor(currentUserId),
-            size = 54.dp,
+            size = 50.dp,
             isGroup = chat.isGroup()
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

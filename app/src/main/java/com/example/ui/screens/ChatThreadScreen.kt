@@ -453,7 +453,7 @@ fun ChatThreadScreen(
                         LazyColumn(
                             state = listState,
                             contentPadding = PaddingValues(
-                                horizontal = 10.dp,
+                                horizontal = 12.dp,
                                 vertical = 10.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
