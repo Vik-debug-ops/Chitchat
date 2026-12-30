@@ -1,6 +1,10 @@
 
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.net.Uri
+import java.io.File
+import java.io.FileOutputStream
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +47,7 @@ import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -153,13 +158,25 @@ fun ChatThreadScreen(
         BackHandler { onBack() }
     }
 
+    val context = LocalContext.current
     val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onSendAttachment(uri)
+    }
+    val cameraCapture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) {
+            runCatching {
+                val imageFile = File(context.cacheDir, "chitchat_camera_${System.currentTimeMillis()}.jpg")
+                FileOutputStream(imageFile).use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)
+                }
+                Uri.fromFile(imageFile)
+            }.onSuccess(onSendAttachment)
+                .onFailure { onNotify("Couldn't capture photo. Please try again.") }
+        }
     }
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val context = LocalContext.current
     val chatImageLoader = remember(context) {
         ImageLoader.Builder(context.applicationContext)
             .components {
@@ -655,6 +672,18 @@ fun ChatThreadScreen(
                             Icon(
                                 imageVector = Icons.Rounded.AttachFile,
                                 contentDescription = "Attach photo, video or document",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { cameraCapture.launch(null) },
+                            enabled = editingMessage == null,
+                            modifier = Modifier.testTag("camera_capture_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CameraAlt,
+                                contentDescription = "Take a photo",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
