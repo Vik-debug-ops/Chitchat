@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -709,19 +710,22 @@ fun ChatThreadScreen(
 
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    shadowElevation = 2.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(
+                        alpha = if (draft.isNotBlank()) 1f else 0.45f
+                    ),
+                    shadowElevation = if (draft.isNotBlank()) 2.dp else 0.dp,
                     modifier = Modifier
                         .size(50.dp)
                         .clip(CircleShape)
-                        .clickable {
-                            if (draft.isNotBlank()) {
-                                onSendOrEdit(draft)
-                                draft = ""
-                                showEmojiTray = false
-                                keyboardController?.hide()
-                                focusManager.clearFocus()
-                            }
+                        .clickable(
+                            enabled = draft.isNotBlank(),
+                            role = Role.Button
+                        ) {
+                            onSendOrEdit(draft)
+                            draft = ""
+                            showEmojiTray = false
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
                         }
                         .testTag("send_message_button")
                 ) {
