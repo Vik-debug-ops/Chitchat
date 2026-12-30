@@ -251,8 +251,8 @@ fun ChitChatApp(
             onContinue = { name ->
                 viewModel.saveProfile(
                     displayName = name,
-                    about = myPrivate.about,
-                    avatarColor = myPrivate.avatarColor
+                    about = myPrivate?.about ?: "Hey there! I am using ChitChat.",
+                    avatarColor = myPrivate?.avatarColor ?: "#008069"
                 )
             }
         )
