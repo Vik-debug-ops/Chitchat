@@ -30,12 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.AddIcCall
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
@@ -159,7 +161,6 @@ fun ChitChatApp(
     }
     var showNewChatSheet by remember { mutableStateOf(false) }
     var showCreateStatusSheet by remember { mutableStateOf(false) }
-    var showProfileScreen by remember { mutableStateOf(false) }
     var pendingCallRequest by remember { mutableStateOf<PendingCallRequest?>(null) }
     val callPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -256,91 +257,6 @@ fun ChitChatApp(
                     about = myPrivate?.about ?: "Hey there! I am using ChitChat.",
                     avatarColor = myPrivate?.avatarColor ?: "#008069"
                 )
-            }
-        )
-    } else if (showProfileScreen) {
-        ProfileSettingsScreen(
-            profile = myPrivate,
-            fallbackEmail = currentUser.email,
-            fallbackPhoto = currentUser.photoUrl?.toString(),
-            fallbackName = currentUser.displayName ?: "ChitChat User",
-            isBusy = isBusy,
-            onBack = { showProfileScreen = false },
-            onSave = { name, about, color ->
-                viewModel.saveProfile(name, about, color) { showProfileScreen = false }
-            },
-            onSignOut = {
-                val cm = CredentialManager.create(context)
-                signOutUser(cm, scope, onSignOutComplete = onSignedOut)
-            },
-            userId = uid,
-            onUploadPhoto = { uri -> viewModel.uploadProfilePhoto(uri) },
-            onApproveWebLink = { rawQr ->
-                scope.launch {
-                    try {
-                        val uri = Uri.parse(rawQr)
-                        require(uri.scheme == "chitchat") { "This is not a ChitChat QR code." }
-                        val sessionId = uri.getQueryParameter("session")
-                            ?: error("QR session is missing.")
-                        require(sessionId.matches(Regex("^[a-f0-9]{64}$"))) { "Invalid QR session." }
-
-                        if (uri.host == "web-login") {
-                            val token = FirebaseAuth.getInstance().currentUser
-                                ?.getIdToken(false)?.await()?.token
-                                ?: error("Sign-in expired. Please sign in again.")
-                            val pairingRef = FirebaseFirestore.getInstance()
-                                .collection("web_pairing").document(sessionId)
-                            pairingRef.set(
-                                mapOf(
-                                    "uid" to uid,
-                                    "status" to "pending",
-                                    "createdAt" to FieldValue.serverTimestamp(),
-                                    "expiresAt" to com.google.firebase.Timestamp(
-                                        java.util.Date(System.currentTimeMillis() + 120000)
-                                    ),
-                                    "browserLabel" to "ChitChat Web QR login"
-                                )
-                            ).await()
-                            pairingRef.update(
-                                mapOf(
-                                    "status" to "linked",
-                                    "linkedAt" to FieldValue.serverTimestamp(),
-                                    "deviceLabel" to "Web browser"
-                                )
-                            ).await()
-                            MediaStorage.approveWebLogin(sessionId, token)
-                            snackbarHostState.showSnackbar("ChitChat Web login approved.")
-                        } else {
-                            require(uri.host == "link") { "Unsupported ChitChat QR code." }
-                            val qrUid = uri.getQueryParameter("uid")
-                                ?: error("Account information is missing.")
-                            require(qrUid == uid) { "This QR belongs to a different ChitChat account." }
-                            val pairingRef = FirebaseFirestore.getInstance()
-                                .collection("web_pairing").document(sessionId)
-                            val snapshot = pairingRef.get().await()
-                            require(snapshot.exists() && snapshot.getString("uid") == uid) {
-                                "Pairing request not found."
-                            }
-                            require(snapshot.getString("status") == "pending") {
-                                "This QR has already been used or expired."
-                            }
-                            val expiresAt = snapshot.getTimestamp("expiresAt")
-                            require(expiresAt != null && expiresAt.toDate().time > System.currentTimeMillis()) {
-                                "QR expired. Refresh it on ChitChat Web."
-                            }
-                            pairingRef.update(
-                                mapOf(
-                                    "status" to "linked",
-                                    "linkedAt" to FieldValue.serverTimestamp(),
-                                    "deviceLabel" to "Android device"
-                                )
-                            ).await()
-                            snackbarHostState.showSnackbar("ChitChat Web linked successfully.")
-                        }
-                    } catch (error: Exception) {
-                        snackbarHostState.showSnackbar(error.localizedMessage ?: "Could not approve web login.")
-                    }
-                }
             }
         )
     } else {
@@ -441,7 +357,7 @@ fun ChitChatApp(
                         ) {
                             Spacer(Modifier.statusBarsPadding())
                             IconButton(
-                                onClick = { showProfileScreen = true },
+                                onClick = { currentTab = MainTab.PROFILE },
                                 modifier = Modifier.padding(vertical = 8.dp)
                             ) {
                                 UserAvatar(
@@ -473,7 +389,7 @@ fun ChitChatApp(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         contentWindowInsets = WindowInsets.navigationBars,
                         topBar = {
-                            Column(
+                            if (currentTab != MainTab.PROFILE) Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(MaterialTheme.colorScheme.background)
@@ -493,11 +409,11 @@ fun ChitChatApp(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    if (!useRail) {
+                                    if (!useRail && currentTab != MainTab.PROFILE) {
                                         Box(
                                             modifier = Modifier
                                                 .size(48.dp)
-                                                .clickable { showProfileScreen = true }
+                                                .clickable { currentTab = MainTab.PROFILE }
                                                 .testTag("profile_avatar_button"),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -544,12 +460,13 @@ fun ChitChatApp(
                             }
                         },
                         floatingActionButton = {
-                            FloatingActionButton(
+                            if (currentTab != MainTab.PROFILE) FloatingActionButton(
                                 onClick = {
                                     when (currentTab) {
                                         MainTab.CHATS -> showNewChatSheet = true
                                         MainTab.UPDATES -> showCreateStatusSheet = true
                                         MainTab.CALLS -> showNewChatSheet = true
+                                        MainTab.PROFILE -> Unit
                                     }
                                 },
                                 shape = RoundedCornerShape(16.dp),
@@ -562,16 +479,18 @@ fun ChitChatApp(
                                         MainTab.CHATS -> Icons.Rounded.AddComment
                                         MainTab.UPDATES -> Icons.Rounded.Edit
                                         MainTab.CALLS -> Icons.Rounded.AddIcCall
+                                        MainTab.PROFILE -> Icons.Rounded.Person
                                     },
                                     contentDescription = when (currentTab) {
                                         MainTab.CHATS -> "New chat"
                                         MainTab.UPDATES -> "Post status"
                                         MainTab.CALLS -> "New call"
+                                        MainTab.PROFILE -> "Profile"
                                     }
                                 )
                             }
                         },
-                        modifier = if (isExpanded) Modifier.width(380.dp) else Modifier.fillMaxSize()
+                        modifier = if (isExpanded && currentTab != MainTab.PROFILE) Modifier.width(380.dp) else Modifier.fillMaxSize()
                     ) { innerPadding ->
                         Box(
                             modifier = Modifier
@@ -624,12 +543,100 @@ fun ChitChatApp(
                                     },
                                     onDeleteLog = { viewModel.deleteCallLog(it) }
                                 )
+
+                                MainTab.PROFILE -> {
+                                            ProfileSettingsScreen(
+                                                profile = myPrivate,
+                                                fallbackEmail = currentUser.email,
+                                                fallbackPhoto = currentUser.photoUrl?.toString(),
+                                                fallbackName = currentUser.displayName ?: "ChitChat User",
+                                                isBusy = isBusy,
+                                                onBack = { currentTab = MainTab.CHATS },
+                                                onSave = { name, about, color ->
+                                                    viewModel.saveProfile(name, about, color) { currentTab = MainTab.CHATS }
+                                                },
+                                                onSignOut = {
+                                                    val cm = CredentialManager.create(context)
+                                                    signOutUser(cm, scope, onSignOutComplete = onSignedOut)
+                                                },
+                                                userId = uid,
+                                                onUploadPhoto = { uri -> viewModel.uploadProfilePhoto(uri) },
+                                                onApproveWebLink = { rawQr ->
+                                                    scope.launch {
+                                                        try {
+                                                            val uri = Uri.parse(rawQr)
+                                                            require(uri.scheme == "chitchat") { "This is not a ChitChat QR code." }
+                                                            val sessionId = uri.getQueryParameter("session")
+                                                                ?: error("QR session is missing.")
+                                                            require(sessionId.matches(Regex("^[a-f0-9]{64}$"))) { "Invalid QR session." }
+                                    
+                                                            if (uri.host == "web-login") {
+                                                                val token = FirebaseAuth.getInstance().currentUser
+                                                                    ?.getIdToken(false)?.await()?.token
+                                                                    ?: error("Sign-in expired. Please sign in again.")
+                                                                val pairingRef = FirebaseFirestore.getInstance()
+                                                                    .collection("web_pairing").document(sessionId)
+                                                                pairingRef.set(
+                                                                    mapOf(
+                                                                        "uid" to uid,
+                                                                        "status" to "pending",
+                                                                        "createdAt" to FieldValue.serverTimestamp(),
+                                                                        "expiresAt" to com.google.firebase.Timestamp(
+                                                                            java.util.Date(System.currentTimeMillis() + 120000)
+                                                                        ),
+                                                                        "browserLabel" to "ChitChat Web QR login"
+                                                                    )
+                                                                ).await()
+                                                                pairingRef.update(
+                                                                    mapOf(
+                                                                        "status" to "linked",
+                                                                        "linkedAt" to FieldValue.serverTimestamp(),
+                                                                        "deviceLabel" to "Web browser"
+                                                                    )
+                                                                ).await()
+                                                                MediaStorage.approveWebLogin(sessionId, token)
+                                                                snackbarHostState.showSnackbar("ChitChat Web login approved.")
+                                                            } else {
+                                                                require(uri.host == "link") { "Unsupported ChitChat QR code." }
+                                                                val qrUid = uri.getQueryParameter("uid")
+                                                                    ?: error("Account information is missing.")
+                                                                require(qrUid == uid) { "This QR belongs to a different ChitChat account." }
+                                                                val pairingRef = FirebaseFirestore.getInstance()
+                                                                    .collection("web_pairing").document(sessionId)
+                                                                val snapshot = pairingRef.get().await()
+                                                                require(snapshot.exists() && snapshot.getString("uid") == uid) {
+                                                                    "Pairing request not found."
+                                                                }
+                                                                require(snapshot.getString("status") == "pending") {
+                                                                    "This QR has already been used or expired."
+                                                                }
+                                                                val expiresAt = snapshot.getTimestamp("expiresAt")
+                                                                require(expiresAt != null && expiresAt.toDate().time > System.currentTimeMillis()) {
+                                                                    "QR expired. Refresh it on ChitChat Web."
+                                                                }
+                                                                pairingRef.update(
+                                                                    mapOf(
+                                                                        "status" to "linked",
+                                                                        "linkedAt" to FieldValue.serverTimestamp(),
+                                                                        "deviceLabel" to "Android device"
+                                                                    )
+                                                                ).await()
+                                                                snackbarHostState.showSnackbar("ChitChat Web linked successfully.")
+                                                            }
+                                                        } catch (error: Exception) {
+                                                            snackbarHostState.showSnackbar(error.localizedMessage ?: "Could not approve web login.")
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                    
+                                }
                             }
                         }
                     }
 
                     // Expanded / Tablet detail pane
-                    if (isExpanded) {
+                    if (isExpanded && currentTab != MainTab.PROFILE) {
                         VerticalDivider(thickness = 0.5.dp, color = ext.subtleDivider)
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             if (openChat != null) {
@@ -778,6 +785,7 @@ private fun TabIcon(tab: MainTab, selected: Boolean, unreadCount: Int) {
         MainTab.CHATS -> if (selected) Icons.Rounded.ChatBubble else Icons.Outlined.ChatBubbleOutline
         MainTab.UPDATES -> if (selected) Icons.Rounded.AutoAwesome else Icons.Outlined.AutoAwesome
         MainTab.CALLS -> if (selected) Icons.Rounded.Call else Icons.Outlined.Call
+        MainTab.PROFILE -> if (selected) Icons.Rounded.Person else Icons.Outlined.Person
     }
     if (tab == MainTab.CHATS && unreadCount > 0) {
         BadgedBox(

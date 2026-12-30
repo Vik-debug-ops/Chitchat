@@ -215,5 +215,6 @@ enum class ChatFilter(val label: String) {
 enum class MainTab(val label: String) {
     CHATS("Chats"),
     UPDATES("Updates"),
-    CALLS("Calls")
+    CALLS("Calls"),
+    PROFILE("Profile")
 }
