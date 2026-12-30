@@ -473,16 +473,16 @@ class ChitChatViewModel(
         viewModelScope.launch {
             val client = createWebRtcClient()
             webRtcClient = client
+            _activeCall.value = ActiveCallSession(
+                peerId = peerId,
+                peerName = peerName,
+                peerAvatarColor = peerAvatarColor,
+                callType = callType,
+                chatId = chatId
+            )
             try {
                 val callId = client.startOutgoing(peerId, callType, currentUserId)
-                _activeCall.value = ActiveCallSession(
-                    peerId = peerId,
-                    peerName = peerName,
-                    peerAvatarColor = peerAvatarColor,
-                    callType = callType,
-                    chatId = chatId,
-                    callId = callId
-                )
+                _activeCall.value = _activeCall.value?.copy(callId = callId)
                 _snackbarMessage.tryEmit("Calling $peerName…")
             } catch (error: Exception) {
                 client.close()
