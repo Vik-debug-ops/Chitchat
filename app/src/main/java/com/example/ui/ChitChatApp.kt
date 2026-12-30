@@ -646,7 +646,9 @@ fun ChitChatApp(
                                             chatId = openChat.id
                                         )
                                     },
-                                    onNotify = {}
+                                    onNotify = {},
+                                    onRenameGroup = { title -> viewModel.renameGroup(openChat, title) },
+                                    onRemoveGroupMember = { memberId -> viewModel.removeGroupMember(openChat, memberId) }
                                 )
                             } else {
                                 Box(
