@@ -202,7 +202,7 @@ fun ChitChatApp(
         if (missing.isEmpty()) viewModel.acceptIncomingCall()
         else {
             pendingCallRequest = PendingCallRequest(
-                incoming.callerId, "ChitChat User", "#008069", type, acceptIncoming = true
+                incoming.callerId, directory.firstOrNull { it.userId == incoming.callerId }?.displayName ?: "ChitChat User", directory.firstOrNull { it.userId == incoming.callerId }?.avatarColor ?: "#008069", type, acceptIncoming = true
             )
             callPermissionLauncher.launch(missing.toTypedArray())
         }
