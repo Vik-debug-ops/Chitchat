@@ -1,0 +1,4 @@
+project_id = "ndwmkmyhlozirclcuule"
+
+[functions.chitchat-media-gateway]
+verify_jwt = false
