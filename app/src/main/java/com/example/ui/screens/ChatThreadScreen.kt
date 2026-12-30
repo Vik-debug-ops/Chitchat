@@ -1417,6 +1417,7 @@ private fun MessageBubble(
                                     imageVector = when {
                                         isImage -> Icons.Rounded.Photo
                                         message.mediaMimeType.orEmpty().startsWith("video/") -> Icons.Rounded.Videocam
+                                        message.mediaMimeType.orEmpty().startsWith("audio/") -> Icons.Rounded.Mic
                                         else -> Icons.Rounded.AttachFile
                                     },
                                     contentDescription = "Attachment",
@@ -1427,7 +1428,11 @@ private fun MessageBubble(
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = message.mediaName ?: message.text,
+                                text = if (message.mediaMimeType.orEmpty().startsWith("audio/")) {
+                                    "Voice message"
+                                } else {
+                                    message.mediaName ?: message.text
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,

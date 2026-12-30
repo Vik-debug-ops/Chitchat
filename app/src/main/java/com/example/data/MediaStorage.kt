@@ -29,8 +29,13 @@ object MediaStorage {
         firebaseToken: String
     ): UploadedMedia = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        val mime = resolver.getType(uri) ?: "application/octet-stream"
         val name = queryName(context, uri) ?: "attachment"
+        val mime = resolver.getType(uri) ?: when (name.substringAfterLast('.', "").lowercase()) {
+            "m4a", "mp4" -> "audio/mp4"
+            "aac" -> "audio/aac"
+            "3gp", "3gpp" -> "audio/3gpp"
+            else -> "application/octet-stream"
+        }
         val size = querySize(context, uri)
             ?: throw IllegalArgumentException("This file provider does not report its size. Save the file on your device and select it again.")
         require(size in 1..(50L * 1024 * 1024)) {

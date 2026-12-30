@@ -15,6 +15,7 @@ const jwks = createRemoteJWKSet(new URL("https://www.googleapis.com/service_acco
 const allowedTypes = new Set([
   "image/jpeg", "image/png", "image/webp", "image/gif",
   "video/mp4", "video/quicktime", "video/3gpp",
+  "audio/mp4", "audio/aac", "audio/3gpp",
   "application/pdf", "text/plain", "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.ms-excel",
