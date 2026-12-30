@@ -95,6 +95,9 @@ fun ProfileSettingsScreen(
     var showQrScanner by remember { mutableStateOf(false) }
     var linkedDevices by remember { mutableStateOf<List<LinkedDevice>>(emptyList()) }
     var deviceActionError by remember { mutableStateOf<String?>(null) }
+    var devicePendingRevoke by remember { mutableStateOf<LinkedDevice?>(null) }
+    var showRevokeAllConfirmation by remember { mutableStateOf(false) }
+    var isRevokingAllDevices by remember { mutableStateOf(false) }
 
     DisposableEffect(userId) {
         val registration: ListenerRegistration = FirebaseFirestore.getInstance()
@@ -111,8 +114,10 @@ fun ProfileSettingsScreen(
                             label = document.getString("deviceLabel")
                                 ?: document.getString("browserLabel")
                                 ?: "Web browser",
-                            linkedAt = document.getTimestamp("linkedAt")?.toDate()?.toString()
-                                ?: "Recently linked"
+                            linkedAt = document.getTimestamp("linkedAt")?.toDate()?.let { date ->
+                                java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault())
+                                    .format(date)
+                            } ?: "Recently linked"
                         )
                     }
                 }
@@ -426,9 +431,7 @@ fun ProfileSettingsScreen(
                             TextButton(
                                 onClick = {
                                     deviceActionError = null
-                                    FirebaseFirestore.getInstance().collection("web_pairing").document(device.id)
-                                        .update(mapOf("status" to "revoked", "revokedAt" to FieldValue.serverTimestamp()))
-                                        .addOnFailureListener { deviceActionError = "Could not revoke this device. Try again." }
+                                    devicePendingRevoke = device
                                 }
                             ) {
                                 Text("Revoke", color = MaterialTheme.colorScheme.error)
@@ -437,7 +440,23 @@ fun ProfileSettingsScreen(
                     }
                 }
             }
-            deviceActionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            if (linkedDevices.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showRevokeAllConfirmation = true },
+                    enabled = !isRevokingAllDevices,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text(
+                        if (isRevokingAllDevices) "Signing out devices..." else "Log out of all devices",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            deviceActionError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
 
             Spacer(Modifier.height(20.dp))
             Button(
@@ -471,6 +490,71 @@ fun ProfileSettingsScreen(
                 Text("Sign out", color = MaterialTheme.colorScheme.error)
             }
         }
+    }
+
+    devicePendingRevoke?.let { device ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { devicePendingRevoke = null },
+            title = { Text("Revoke linked device?") },
+            text = { Text("${device.label} will be signed out of ChitChat Web.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        devicePendingRevoke = null
+                        deviceActionError = null
+                        FirebaseFirestore.getInstance().collection("web_pairing").document(device.id)
+                            .update(mapOf("status" to "revoked", "revokedAt" to FieldValue.serverTimestamp()))
+                            .addOnFailureListener {
+                                deviceActionError = "Could not revoke this device. Try again."
+                            }
+                    }
+                ) { Text("Revoke", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { devicePendingRevoke = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showRevokeAllConfirmation) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showRevokeAllConfirmation = false },
+            title = { Text("Log out of all devices?") },
+            text = {
+                Text("All ${linkedDevices.size} linked web devices will be signed out. You can link them again by scanning a QR code.")
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        showRevokeAllConfirmation = false
+                        isRevokingAllDevices = true
+                        deviceActionError = null
+                        val firestore = FirebaseFirestore.getInstance()
+                        val batch = firestore.batch()
+                        linkedDevices.forEach { device ->
+                            batch.update(
+                                firestore.collection("web_pairing").document(device.id),
+                                mapOf("status" to "revoked", "revokedAt" to FieldValue.serverTimestamp())
+                            )
+                        }
+                        batch.commit()
+                            .addOnSuccessListener { isRevokingAllDevices = false }
+                            .addOnFailureListener {
+                                isRevokingAllDevices = false
+                                deviceActionError = "Could not sign out all devices. Try again."
+                            }
+                    },
+                    enabled = !isRevokingAllDevices
+                ) { Text("Log out all", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showRevokeAllConfirmation = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showQrScanner) {
