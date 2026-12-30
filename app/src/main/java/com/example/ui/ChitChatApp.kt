@@ -1,6 +1,13 @@
 
 package com.example.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -70,6 +77,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.auth.signOutUser
 import com.example.data.CallType
+import com.example.data.CallSignal
 import com.example.data.ChatRepository
 import com.example.data.MainTab
 import com.example.data.Message
@@ -110,7 +118,8 @@ fun ChitChatApp(
                 ChitChatViewModel(
                     repository = ChatRepository(db),
                     currentUserId = uid,
-                    firebaseUser = currentUser
+                    firebaseUser = currentUser,
+                    context = context
                 )
             }
         }
@@ -129,12 +138,73 @@ fun ChitChatApp(
     val replyingTo by viewModel.replyingToMessage.collectAsStateWithLifecycle()
     val editingMessage by viewModel.editingMessage.collectAsStateWithLifecycle()
     val activeCall by viewModel.activeCall.collectAsStateWithLifecycle()
+    val incomingCall by viewModel.incomingCall.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(MainTab.CHATS) }
     var showNewChatSheet by remember { mutableStateOf(false) }
     var showCreateStatusSheet by remember { mutableStateOf(false) }
     var showProfileScreen by remember { mutableStateOf(false) }
+    var pendingCallRequest by remember { mutableStateOf<PendingCallRequest?>(null) }
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val request = pendingCallRequest
+        pendingCallRequest = null
+        if (request != null && results.values.all { it }) {
+            if (request.acceptIncoming) viewModel.acceptIncomingCall()
+            else viewModel.startCall(
+                request.peerId,
+                request.peerName,
+                request.peerAvatarColor,
+                request.callType,
+                request.chatId
+            )
+        } else if (request != null) {
+            snackbarHostState.showSnackbar("Microphone and camera permission are required for this call.")
+        }
+    }
+    fun beginCall(
+        peerId: String,
+        peerName: String,
+        peerAvatarColor: String,
+        type: CallType,
+        chatId: String? = null
+    ) {
+        val required = if (type == CallType.VIDEO) {
+            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+        } else {
+            arrayOf(Manifest.permission.RECORD_AUDIO)
+        }
+        val missing = required.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            viewModel.startCall(peerId, peerName, peerAvatarColor, type, chatId)
+        } else {
+            pendingCallRequest = PendingCallRequest(peerId, peerName, peerAvatarColor, type, chatId)
+            callPermissionLauncher.launch(missing.toTypedArray())
+        }
+    }
+    fun answerIncomingCall() {
+        val incoming = incomingCall ?: return
+        val type = CallType.safeValueOf(incoming.callType)
+        val required = if (type == CallType.VIDEO) {
+            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+        } else {
+            arrayOf(Manifest.permission.RECORD_AUDIO)
+        }
+        val missing = required.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) viewModel.acceptIncomingCall()
+        else {
+            pendingCallRequest = PendingCallRequest(
+                incoming.callerId, "ChitChat User", "#008069", type, acceptIncoming = true
+            )
+            callPermissionLauncher.launch(missing.toTypedArray())
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -288,7 +358,7 @@ fun ChitChatApp(
                     onDeleteForMe = { viewModel.deleteMessageForMe(it) },
                     onMarkRead = { c, msgs -> viewModel.markActiveChatRead(c, msgs) },
                     onStartCall = { type ->
-                        viewModel.startCallPreview(
+                        beginCall(
                             peerId = openChat.peerIdFor(uid),
                             peerName = openChat.titleFor(uid),
                             peerAvatarColor = openChat.avatarColorFor(uid),
@@ -622,6 +692,20 @@ fun ChitChatApp(
             onEndCall = { viewModel.endActiveCall() }
         )
     }
+    val ringing = incomingCall
+    if (ringing != null && call == null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.rejectIncomingCall() },
+            title = { Text(if (CallType.safeValueOf(ringing.callType) == CallType.VIDEO) "Incoming video call" else "Incoming voice call") },
+            text = { Text(directory.firstOrNull { it.userId == ringing.callerId }?.displayName ?: "ChitChat User") },
+            confirmButton = {
+                TextButton(onClick = { answerIncomingCall() }) { Text("Answer") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.rejectIncomingCall() }) { Text("Decline") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -648,3 +732,13 @@ private fun TabIcon(tab: MainTab, selected: Boolean, unreadCount: Int) {
         Icon(imageVector = icon, contentDescription = tab.label)
     }
 }
+
+
+private data class PendingCallRequest(
+    val peerId: String,
+    val peerName: String,
+    val peerAvatarColor: String,
+    val callType: CallType,
+    val chatId: String? = null,
+    val acceptIncoming: Boolean = false
+)
