@@ -187,8 +187,12 @@ service cloud.firestore {
              isValidColorHex(data.authorAvatarColor) &&
              isValidOptionalString(data, 'authorPhotoUrl', 500) &&
              data.caption is string &&
-             data.caption.size() >= 1 &&
              data.caption.size() <= 300 &&
+             (data.caption.size() >= 1 ||
+               (('mediaUrl' in data) && data.mediaUrl is string && data.mediaUrl.size() > 0)) &&
+             isValidOptionalString(data, 'mediaUrl', 1000) &&
+             (!('mediaType' in data) || data.mediaType == 'IMAGE' || data.mediaType == 'VIDEO') &&
+             (('mediaUrl' in data) == ('mediaType' in data)) &&
              (data.bgStyle == 'EMERALD' ||
               data.bgStyle == 'SUNSET' ||
               data.bgStyle == 'OCEAN' ||
@@ -647,7 +651,7 @@ service cloud.firestore {
         ]) &&
         incoming().keys().hasOnly([
           'userId', 'authorName', 'authorAvatarColor',
-          'authorPhotoUrl', 'caption', 'bgStyle',
+          'authorPhotoUrl', 'caption', 'bgStyle', 'mediaUrl', 'mediaType',
           'viewerUids', 'active', 'createdAt', 'updatedAt'
         ]) &&
         isValidStatusUpdate(incoming());
