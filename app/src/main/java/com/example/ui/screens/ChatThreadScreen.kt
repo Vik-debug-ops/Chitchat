@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -46,6 +48,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Search
@@ -56,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -140,6 +144,8 @@ fun ChatThreadScreen(
     onMarkRead: (Chat, List<Message>) -> Unit,
     onStartCall: (CallType) -> Unit,
     onNotify: (String) -> Unit,
+    onRenameGroup: (String) -> Unit,
+    onRemoveGroupMember: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (showBackButton) {
@@ -171,6 +177,7 @@ fun ChatThreadScreen(
         mutableStateOf(mediaPreferences.getBoolean("auto_download_photos", true))
     }
     var showMediaSettings by remember { mutableStateOf(false) }
+    var showGroupInfo by remember(chat.id) { mutableStateOf(false) }
 
     val ext = ChitChatThemeExtras.colors
     val clipboard = LocalClipboardManager.current
@@ -331,6 +338,18 @@ fun ChatThreadScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+
+                        if (chat.isGroup()) {
+                            IconButton(
+                                onClick = { showGroupInfo = true },
+                                modifier = Modifier.testTag("group_info_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = "Group info"
+                                )
+                            }
                         }
 
                         if (!chat.isSelfChat(currentUserId)) {
@@ -766,6 +785,84 @@ fun ChatThreadScreen(
                 }
             }
         }
+    }
+
+    if (showGroupInfo && chat.isGroup()) {
+        var editedGroupTitle by remember(chat.id, chat.groupTitle) {
+            mutableStateOf(chat.groupTitle.orEmpty())
+        }
+        val isGroupAdmin = chat.createdBy == currentUserId
+
+        AlertDialog(
+            onDismissRequest = { showGroupInfo = false },
+            title = { Text("Group info") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (isGroupAdmin) {
+                        OutlinedTextField(
+                            value = editedGroupTitle,
+                            onValueChange = { if (it.length <= 80) editedGroupTitle = it },
+                            label = { Text("Group name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    Text(
+                        text = "${chat.memberUids.size} members",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    chat.memberUids.forEach { memberId ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    chat.memberNames[memberId] ?: "ChitChat member",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    if (memberId == chat.createdBy) "Group admin" else "Member",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isGroupAdmin && memberId != currentUserId) {
+                                TextButton(onClick = { onRemoveGroupMember(memberId) }) {
+                                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (isGroupAdmin) {
+                    TextButton(
+                        onClick = {
+                            onRenameGroup(editedGroupTitle)
+                            showGroupInfo = false
+                        }
+                    ) { Text("Save name") }
+                } else {
+                    TextButton(onClick = { showGroupInfo = false }) { Text("Close") }
+                }
+            },
+            dismissButton = {
+                if (isGroupAdmin) {
+                    TextButton(onClick = { showGroupInfo = false }) { Text("Cancel") }
+                }
+            }
+        )
     }
 
     if (showMediaSettings) {
