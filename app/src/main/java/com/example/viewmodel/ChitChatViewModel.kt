@@ -577,6 +577,14 @@ class ChitChatViewModel(
         _activeCall.value = current.copy(isSpeakerOn = enabled)
     }
 
+    fun toggleCallCamera() {
+        val current = _activeCall.value ?: return
+        if (current.callType != CallType.VIDEO) return
+        val enabled = !current.isCameraOn
+        webRtcClient?.setCameraEnabled(enabled)
+        _activeCall.value = current.copy(isCameraOn = enabled)
+    }
+
     fun endActiveCall() {
         callTimerJob?.cancel()
         callTimerJob = null
