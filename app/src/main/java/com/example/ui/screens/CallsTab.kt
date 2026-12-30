@@ -93,6 +93,7 @@ fun CallsTab(
 ) {
     val ext = ChitChatThemeExtras.colors
     var showMissedOnly by remember { mutableStateOf(false) }
+    var historyPeer by remember { mutableStateOf<CallLog?>(null) }
 
     Column(
         modifier = modifier
@@ -244,6 +245,7 @@ fun CallsTab(
                                 CallLogRow(
                                     log = log,
                                     onRedial = { onRedial(log) },
+                                    onOpenHistory = { historyPeer = log },
                                     onDelete = { onDeleteLog(log.id) }
                                 )
                                 HorizontalDivider(
@@ -263,6 +265,55 @@ fun CallsTab(
                             }
                         }
                     }
+                    historyPeer?.let { peer ->
+                        val peerHistory = logs.filter { it.peerId == peer.peerId }
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { historyPeer = null },
+                            title = { Text(peer.peerName) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "Call history",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    peerHistory.forEach { entry ->
+                                        val entryDirection = CallDirection.safeValueOf(entry.direction)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "${entryDirection.name.lowercase().replaceFirstChar { it.uppercase() }} ${CallType.safeValueOf(entry.callType).name.lowercase()}",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = if (entryDirection == CallDirection.MISSED) CallRed else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    formatChatTimestamp(entry.createdAt),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            if (entry.durationSeconds > 0) {
+                                                Text(
+                                                    formatDuration(entry.durationSeconds.toInt()),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { historyPeer = null }) { Text("Close") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { onRedial(peer); historyPeer = null }) { Text("Call") }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -273,6 +324,7 @@ fun CallsTab(
 private fun CallLogRow(
     log: CallLog,
     onRedial: () -> Unit,
+    onOpenHistory: () -> Unit,
     onDelete: () -> Unit
 ) {
     val direction = CallDirection.safeValueOf(log.direction)
@@ -287,7 +339,7 @@ private fun CallLogRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onRedial() }
+            .clickable(onClick = onOpenHistory)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
