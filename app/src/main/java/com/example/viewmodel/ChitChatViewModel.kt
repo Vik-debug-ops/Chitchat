@@ -432,7 +432,10 @@ class ChitChatViewModel(
         }
     }
 
-    fun acceptIncomingCall() {
+    fun acceptIncomingCall(
+        peerName: String = "ChitChat User",
+        peerAvatarColor: String = "#008069"
+    ) {
         val incoming = _incomingCall.value ?: return
         if (webRtcClient != null) return
         viewModelScope.launch {
@@ -442,8 +445,8 @@ class ChitChatViewModel(
                 client.acceptIncoming(incoming, currentUserId)
                 _activeCall.value = ActiveCallSession(
                     peerId = incoming.callerId,
-                    peerName = "ChitChat User",
-                    peerAvatarColor = "#008069",
+                    peerName = peerName,
+                    peerAvatarColor = peerAvatarColor,
                     callType = CallType.safeValueOf(incoming.callType),
                     callId = incoming.id,
                     isIncoming = true
