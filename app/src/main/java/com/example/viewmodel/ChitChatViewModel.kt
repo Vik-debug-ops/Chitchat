@@ -471,23 +471,26 @@ class ChitChatViewModel(
             return
         }
         viewModelScope.launch {
-            val client = createWebRtcClient()
-            webRtcClient = client
-            _activeCall.value = ActiveCallSession(
-                peerId = peerId,
-                peerName = peerName,
-                peerAvatarColor = peerAvatarColor,
-                callType = callType,
-                chatId = chatId
-            )
+            var client: WebRtcCallClient? = null
             try {
+                client = createWebRtcClient()
+                webRtcClient = client
+                _activeCall.value = ActiveCallSession(
+                    peerId = peerId,
+                    peerName = peerName,
+                    peerAvatarColor = peerAvatarColor,
+                    callType = callType,
+                    chatId = chatId
+                )
                 val callId = client.startOutgoing(peerId, callType, currentUserId)
                 _activeCall.value = _activeCall.value?.copy(callId = callId)
                 _snackbarMessage.tryEmit("Calling $peerName…")
             } catch (error: Exception) {
-                client.close()
+                client?.close()
                 webRtcClient = null
                 _activeCall.value = null
+                _remoteVideoTrack.value = null
+                _callEglContext.value = null
                 _snackbarMessage.tryEmit(error.localizedMessage ?: "Could not start call.")
             }
         }
@@ -500,23 +503,26 @@ class ChitChatViewModel(
         val incoming = _incomingCall.value ?: return
         if (webRtcClient != null) return
         viewModelScope.launch {
-            val client = createWebRtcClient()
-            webRtcClient = client
-            _activeCall.value = ActiveCallSession(
-                peerId = incoming.callerId,
-                peerName = peerName,
-                peerAvatarColor = peerAvatarColor,
-                callType = CallType.safeValueOf(incoming.callType),
-                callId = incoming.id,
-                isIncoming = true
-            )
+            var client: WebRtcCallClient? = null
             try {
+                client = createWebRtcClient()
+                webRtcClient = client
+                _activeCall.value = ActiveCallSession(
+                    peerId = incoming.callerId,
+                    peerName = peerName,
+                    peerAvatarColor = peerAvatarColor,
+                    callType = CallType.safeValueOf(incoming.callType),
+                    callId = incoming.id,
+                    isIncoming = true
+                )
                 client.acceptIncoming(incoming, currentUserId)
                 _incomingCall.value = null
             } catch (error: Exception) {
-                client.close()
+                client?.close()
                 webRtcClient = null
                 _activeCall.value = null
+                _remoteVideoTrack.value = null
+                _callEglContext.value = null
                 _snackbarMessage.tryEmit(error.localizedMessage ?: "Could not answer call.")
             }
         }
