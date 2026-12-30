@@ -139,6 +139,8 @@ fun ChitChatApp(
     val editingMessage by viewModel.editingMessage.collectAsStateWithLifecycle()
     val activeCall by viewModel.activeCall.collectAsStateWithLifecycle()
     val incomingCall by viewModel.incomingCall.collectAsStateWithLifecycle()
+    val remoteVideoTrack by viewModel.remoteVideoTrack.collectAsStateWithLifecycle()
+    val callEglContext by viewModel.callEglContext.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(MainTab.CHATS) }
@@ -689,7 +691,9 @@ fun ChitChatApp(
             session = call,
             onToggleMute = { viewModel.toggleCallMute() },
             onToggleSpeaker = { viewModel.toggleCallSpeaker() },
-            onEndCall = { viewModel.endActiveCall() }
+            onEndCall = { viewModel.endActiveCall() },
+            remoteVideoTrack = remoteVideoTrack,
+            eglContext = callEglContext
         )
     }
     val ringing = incomingCall
