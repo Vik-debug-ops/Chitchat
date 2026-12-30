@@ -103,6 +103,20 @@ class CallSignalingRepository(
         Unit
     }.onFailure { if (it is CancellationException) throw it }
 
+    fun observeCandidates(callId: String, collectionName: String): Flow<List<IceCandidateSignal>> =
+        db.collection(CALLS).document(callId).collection(collectionName)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.documents.mapNotNull { doc ->
+                    val candidate = doc.getString("candidate") ?: return@mapNotNull null
+                    IceCandidateSignal(
+                        candidate = candidate,
+                        sdpMid = doc.getString("sdpMid"),
+                        sdpMLineIndex = (doc.getLong("sdpMLineIndex") ?: 0L).toInt()
+                    )
+                }
+            }
+
     suspend fun deleteCall(callId: String): Result<Unit> = runCatching {
         db.collection(CALLS).document(callId).delete().await()
         Unit
@@ -137,4 +151,11 @@ data class CallSignal(
     val offerSdp: String = "",
     val answerSdp: String = "",
     val endedBy: String = ""
+)
+
+
+data class IceCandidateSignal(
+    val candidate: String,
+    val sdpMid: String?,
+    val sdpMLineIndex: Int
 )
