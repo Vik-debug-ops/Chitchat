@@ -355,9 +355,9 @@ private fun CompactQrScannerDialog(
                 Spacer(Modifier.height(16.dp))
                 AndroidView(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                        .clip(RoundedCornerShape(20.dp)),
+                        .size(220.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .align(Alignment.CenterHorizontally),
                     factory = { context ->
                         DecoratedBarcodeView(context).apply {
                             scannerView = this
