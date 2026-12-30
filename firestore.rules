@@ -469,8 +469,11 @@ service cloud.firestore {
 
     // 4. Short-lived browser pairing sessions. QR codes contain no auth tokens.
     match /web_pairing/{sessionId} {
-      allow get, list: if isSignedIn() &&
+      allow get: if isSignedIn() &&
         isValidId(sessionId) &&
+        resource.data.uid == request.auth.uid;
+
+      allow list: if isSignedIn() &&
         resource.data.uid == request.auth.uid;
 
       allow create: if isSignedIn() &&
