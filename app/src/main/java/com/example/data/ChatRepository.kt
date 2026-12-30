@@ -2,6 +2,7 @@
 package com.example.data
 
 import android.content.Context
+import android.net.Uri
 import com.example.ui.theme.AvatarColorPalette
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -287,6 +288,32 @@ class ChatRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateProfilePhoto(context: Context, uri: Uri): Result<Unit> {
+        val user = auth.currentUser
+            ?: return Result.failure(IllegalStateException("Not signed in."))
+        return try {
+            val token = user.getIdToken(false).await().token
+                ?: throw IllegalStateException("Sign-in expired. Please sign in again.")
+            val photoUrl = MediaStorage.uploadProfilePhoto(context, uri, token)
+            val batch = db.batch()
+            batch.update(
+                db.collection("users").document(user.uid),
+                mapOf("photoUrl" to photoUrl, "updatedAt" to FieldValue.serverTimestamp())
+            )
+            batch.update(
+                db.collection("public_profiles").document(user.uid),
+                mapOf("photoUrl" to photoUrl, "updatedAt" to FieldValue.serverTimestamp())
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "users/${user.uid}")
             Result.failure(e)
         }
     }
