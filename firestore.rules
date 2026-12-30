@@ -394,12 +394,20 @@ service cloud.firestore {
       // Messages subcollection
       match /messages/{messageId} {
 
+        // Check the current parent chat membership as well as the message snapshot.
+        // This immediately revokes history access when a group admin removes a member.
         allow get: if isSignedIn() &&
           isValidId(chatId) &&
           isValidId(messageId) &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          (request.auth.uid in
+            get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids) &&
           (request.auth.uid in existing().memberUids);
 
         allow list: if isSignedIn() &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          (request.auth.uid in
+            get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids) &&
           (request.auth.uid in resource.data.memberUids);
 
         allow create: if isSignedIn() &&
@@ -429,6 +437,9 @@ service cloud.firestore {
           isValidId(chatId) &&
           isValidId(messageId) &&
           isValidMessage(incoming()) &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          (request.auth.uid in
+            get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids) &&
           (request.auth.uid in existing().memberUids) &&
           incoming().chatId == existing().chatId &&
           incoming().senderId == existing().senderId &&
@@ -449,6 +460,9 @@ service cloud.firestore {
         allow delete: if isSignedIn() &&
           isValidId(chatId) &&
           isValidId(messageId) &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          (request.auth.uid in
+            get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids) &&
           existing().senderId == request.auth.uid;
       }
     }
