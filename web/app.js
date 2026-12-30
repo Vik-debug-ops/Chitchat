@@ -38,6 +38,8 @@ window.visualViewport?.addEventListener("resize",syncViewport);window.visualView
 
 onAuthStateChanged(auth, (user) => {
   activeUser = user;
+  stopLinkedSession?.();
+  stopLinkedSession = null;
   $("login").classList.toggle("hidden", !!user);
   $("workspace").classList.toggle("hidden", !user);
   if (!user) {
@@ -52,9 +54,19 @@ onAuthStateChanged(auth, (user) => {
   }
   $("account-email").textContent = user.email || user.displayName || "Signed in";
   observeChats(user.uid);
+  const linkedSessionId = localStorage.getItem("chitchat-linked-session-" + user.uid);
+  if (linkedSessionId && /^[a-f0-9]{64}$/.test(linkedSessionId)) {
+    stopLinkedSession = onSnapshot(doc(db, "web_pairing", linkedSessionId), snapshot => {
+      if (!snapshot.exists() || snapshot.data()?.uid !== user.uid || snapshot.data()?.status !== "linked") {
+        localStorage.removeItem("chitchat-linked-session-" + user.uid);
+        signOut(auth).catch(showError);
+      }
+    }, showError);
+  }
 });
 
 let stopPairing = null;
+let stopLinkedSession = null;
 let pairingTimer = null;
 async function createPairingQr() {
   if (!activeUser) return;
@@ -85,6 +97,7 @@ async function createPairingQr() {
   await QRCode.toCanvas(modal.querySelector("#pair-qr"), payload, { width: 176, margin: 1, errorCorrectionLevel: "M" });
   stopPairing = onSnapshot(doc(db, "web_pairing", sessionId), snapshot => {
     if (snapshot.data()?.status === "linked") {
+      localStorage.setItem("chitchat-linked-session-" + activeUser.uid, sessionId);
       modal.querySelector("#pair-status").textContent = "Phone linked successfully.";
       modal.querySelector("small").textContent = "This browser is now linked to your ChitChat account.";
       clearTimeout(pairingTimer);
