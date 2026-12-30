@@ -58,6 +58,7 @@ class WebRtcCallClient(
     private var localCandidateCollection = CallSignalingRepository.CALLER_CANDIDATES
     private var remoteCandidateCollection = CallSignalingRepository.CALLEE_CANDIDATES
     private var remoteDescriptionSet = false
+    private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
     private var callObserver: Job? = null
     private var candidateObserver: Job? = null
     private var released = false
@@ -102,6 +103,7 @@ class WebRtcCallClient(
                                     SessionDescription(SessionDescription.Type.ANSWER, call.answerSdp)
                                 )
                                 remoteDescriptionSet = true
+                                flushRemoteCandidates()
                             }.onFailure { onError(it.message ?: "Could not connect call.") }
                         }
                     }
@@ -120,6 +122,7 @@ class WebRtcCallClient(
         createPeer(type)
         setRemoteDescription(SessionDescription(SessionDescription.Type.OFFER, call.offerSdp))
         remoteDescriptionSet = true
+        flushRemoteCandidates()
         observeRemoteCandidates(call.id)
         val answer = createDescription(offer = false)
         callId = call.id
@@ -236,9 +239,14 @@ class WebRtcCallClient(
                 override fun onSetFailure(error: String?) = Unit
             }
             val constraints = MediaConstraints()
-            if (offer) peer?.createOffer(observer, constraints)
-            else peer?.createAnswer(observer, constraints)
-                ?: continuation.resumeWithException(IllegalStateException("Call connection is unavailable."))
+            val connection = peer
+            if (connection == null) {
+                continuation.resumeWithException(IllegalStateException("Call connection is unavailable."))
+            } else if (offer) {
+                connection.createOffer(observer, constraints)
+            } else {
+                connection.createAnswer(observer, constraints)
+            }
         }
 
     private suspend fun setLocalDescription(description: SessionDescription) {
@@ -275,12 +283,17 @@ class WebRtcCallClient(
         candidateObserver = scope.launch {
             signaling.observeCandidates(id, remoteCandidateCollection).collect { candidates ->
                 candidates.forEach { item ->
-                    peer?.addIceCandidate(
-                        IceCandidate(item.sdpMid, item.sdpMLineIndex, item.candidate)
-                    )
+                    val candidate = IceCandidate(item.sdpMid, item.sdpMLineIndex, item.candidate)
+                    if (remoteDescriptionSet) peer?.addIceCandidate(candidate)
+                    else pendingRemoteCandidates.add(candidate)
                 }
             }
         }
+    }
+
+    private fun flushRemoteCandidates() {
+        pendingRemoteCandidates.forEach { peer?.addIceCandidate(it) }
+        pendingRemoteCandidates.clear()
     }
 
     fun setMuted(muted: Boolean) {
