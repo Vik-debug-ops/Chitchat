@@ -93,6 +93,7 @@ import com.example.ui.screens.ChatThreadScreen
 import com.example.ui.screens.ChatsTab
 import com.example.ui.screens.NewChatSheet
 import com.example.ui.screens.ProfileSettingsScreen
+import com.example.ui.screens.NameSetupScreen
 import com.example.ui.screens.UpdatesTab
 import com.example.ui.theme.ChitChatThemeExtras
 import com.example.viewmodel.ChitChatViewModel
@@ -239,7 +240,23 @@ fun ChitChatApp(
         online = true
     )
 
-    if (showProfileScreen) {
+    val needsNameSetup = myPrivate?.nameSetupComplete == false
+
+    if (needsNameSetup) {
+        NameSetupScreen(
+            suggestedName = currentUser.displayName
+                ?.takeIf { it.isNotBlank() }
+                ?: currentUser.email?.substringBefore("@").orEmpty(),
+            isBusy = isBusy,
+            onContinue = { name ->
+                viewModel.saveProfile(
+                    displayName = name,
+                    about = myPrivate.about,
+                    avatarColor = myPrivate.avatarColor
+                )
+            }
+        )
+    } else if (showProfileScreen) {
         ProfileSettingsScreen(
             profile = myPrivate,
             fallbackEmail = currentUser.email,
