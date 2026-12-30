@@ -383,10 +383,29 @@ class ChitChatViewModel(
         }
     }
 
-    fun postStatus(caption: String, bgStyle: String, onDone: () -> Unit = {}) {
+    fun postStatus(
+        caption: String,
+        bgStyle: String,
+        mediaUri: Uri? = null,
+        onDone: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val res = repository.postStatus(currentPublicProfile(), caption, bgStyle)
+            val res = try {
+                val uploaded = if (mediaUri != null) {
+                    val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                        ?: throw IllegalStateException("Not signed in.")
+                    val token = user.getIdToken(false).await().token
+                        ?: throw IllegalStateException("Sign-in expired. Please sign in again.")
+                    MediaStorage.uploadStatusMedia(appContext, mediaUri, token)
+                } else null
+                repository.postStatus(
+                    currentPublicProfile(), caption, bgStyle,
+                    mediaUrl = uploaded?.first, mediaType = uploaded?.second
+                )
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
             _isBusy.value = false
             res.onSuccess {
                 onDone()
