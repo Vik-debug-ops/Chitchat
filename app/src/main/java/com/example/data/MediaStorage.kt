@@ -72,6 +72,48 @@ object MediaStorage {
         UploadedMedia(path, name, mime, size)
     }
 
+    suspend fun uploadStatusMedia(
+        context: Context,
+        uri: Uri,
+        firebaseToken: String
+    ): Pair<String, String> = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        val isImage = mime in setOf("image/jpeg", "image/png", "image/webp", "image/gif")
+        val isVideo = mime in setOf("video/mp4", "video/quicktime", "video/3gpp")
+        require(isImage || isVideo) { "Choose a JPG, PNG, WEBP image or MP4/MOV video" }
+        val name = queryName(context, uri) ?: "status-media"
+        val size = querySize(context, uri)
+            ?: throw IllegalArgumentException("Could not read the selected file size")
+        require(size in 1..(30L * 1024 * 1024)) { "Status media must be 30 MB or smaller" }
+
+        val created = postGateway(
+            JSONObject().put("action", "create-status-upload")
+                .put("filename", name).put("contentType", mime).put("size", size),
+            firebaseToken
+        )
+        val connection = URL(created.getString("signedUrl")).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "PUT"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 90000
+            connection.doOutput = true
+            connection.setFixedLengthStreamingMode(size)
+            connection.setRequestProperty("Content-Type", mime)
+            connection.setRequestProperty("apikey", SUPABASE_KEY)
+            val input = resolver.openInputStream(uri)
+                ?: throw IllegalStateException("Could not read selected media")
+            input.use { source -> connection.outputStream.use { sink -> source.copyTo(sink) } }
+            if (connection.responseCode !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                throw IllegalStateException("Status upload failed: HTTP ${connection.responseCode} ${detail.orEmpty()}")
+            }
+        } finally {
+            connection.disconnect()
+        }
+        created.getString("publicUrl") to if (isVideo) "VIDEO" else "IMAGE"
+    }
+
     suspend fun uploadProfilePhoto(
         context: Context,
         uri: Uri,
