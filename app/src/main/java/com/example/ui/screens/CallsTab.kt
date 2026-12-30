@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,47 +117,81 @@ fun CallsTab(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(bottom = 96.dp)
                     ) {
-                        if (logs.isEmpty()) {
+                        if (otherContacts.isNotEmpty()) {
                             item {
                                 Text(
                                     text = "Start a call",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 10.dp)
                                 )
                             }
-                            items(otherContacts, key = { "contact_${it.userId}" }) { peer ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                            item {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(18.dp)
                                 ) {
-                                    UserAvatar(
-                                        name = peer.displayName,
-                                        colorHex = peer.avatarColor,
-                                        photoUrl = peer.photoUrl,
-                                        size = 48.dp
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(peer.displayName, style = MaterialTheme.typography.titleMedium)
-                                        Text(
-                                            peer.about,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                    }
-                                    IconButton(onClick = { onCallContact(peer, CallType.VOICE) }) {
-                                        Icon(Icons.Rounded.Call, contentDescription = "Voice call", tint = MaterialTheme.colorScheme.primary)
-                                    }
-                                    IconButton(onClick = { onCallContact(peer, CallType.VIDEO) }) {
-                                        Icon(Icons.Rounded.Videocam, contentDescription = "Video call", tint = MaterialTheme.colorScheme.primary)
+                                    items(otherContacts, key = { "quick_call_${it.userId}" }) { peer ->
+                                        Column(
+                                            modifier = Modifier.width(76.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            UserAvatar(
+                                                name = peer.displayName,
+                                                colorHex = peer.avatarColor,
+                                                photoUrl = peer.photoUrl,
+                                                size = 54.dp
+                                            )
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                text = peer.displayName,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Row(
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                IconButton(
+                                                    onClick = { onCallContact(peer, CallType.VOICE) },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.Call,
+                                                        contentDescription = "Voice call ${peer.displayName}",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(19.dp)
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = { onCallContact(peer, CallType.VIDEO) },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.Videocam,
+                                                        contentDescription = "Video call ${peer.displayName}",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(19.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        } else {
+                        }
+
+                        if (logs.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = "Recent calls",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                )
+                            }
                             items(logs, key = { it.id }) { log ->
                                 CallLogRow(
                                     log = log,
@@ -166,6 +202,15 @@ fun CallsTab(
                                     modifier = Modifier.padding(start = 76.dp, end = 16.dp),
                                     thickness = 0.5.dp,
                                     color = ext.subtleDivider
+                                )
+                            }
+                        } else {
+                            item {
+                                Text(
+                                    text = "Your recent calls will appear here.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
                                 )
                             }
                         }
@@ -368,7 +413,7 @@ fun ActiveCallDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CallControlCircle(
-                        icon = if (session.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeUp,
+                        icon = if (session.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                         label = "Speaker",
                         active = session.isSpeakerOn,
                         onClick = onToggleSpeaker
