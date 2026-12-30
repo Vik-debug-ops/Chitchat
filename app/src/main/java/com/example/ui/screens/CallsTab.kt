@@ -308,149 +308,240 @@ fun ActiveCallDialog(
         onDismissRequest = onEndCall,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF0A241E), Color(0xFF0B141A), Color(0xFF091A16))
-                    )
-                )
-                .statusBarsPadding()
-                .navigationBarsPadding()
-        ) {
-            Column(
+        if (session.callType == CallType.VIDEO) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                    .background(Color.Black)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color.White.copy(alpha = 0.12f)
-                    ) {
-                        Text(
-                            text = if (session.callType == CallType.VIDEO) "Video call • Peer connection"
-                            else "Voice call • Peer connection",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.88f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(36.dp))
-                    UserAvatar(
-                        name = session.peerName,
-                        colorHex = session.peerAvatarColor,
-                        size = 112.dp
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        text = session.peerName,
-                        style = MaterialTheme.typography.displaySmall,
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (session.isConnected) {
-                            formatDuration(session.elapsedSeconds)
-                        } else if (session.isIncoming) {
-                            "Connecting..."
-                        } else {
-                            "Calling..."
+                if (remoteVideoTrack != null && eglContext != null) {
+                    val rendererState = remember { mutableStateOf<SurfaceViewRenderer?>(null) }
+                    AndroidView(
+                        factory = { viewContext ->
+                            SurfaceViewRenderer(viewContext).also { renderer ->
+                                renderer.init(eglContext, null)
+                                renderer.setEnableHardwareScaler(true)
+                                renderer.setMirror(false)
+                                rendererState.value = renderer
+                                remoteVideoTrack.addSink(renderer)
+                            }
                         },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFFA7C7BD),
-                        fontWeight = FontWeight.Medium
+                        modifier = Modifier.fillMaxSize()
                     )
-                }
-
-                if (session.callType == CallType.VIDEO) {
-                    if (remoteVideoTrack != null && eglContext != null) {
-                        val rendererState = remember { mutableStateOf<SurfaceViewRenderer?>(null) }
-                        AndroidView(
-                            factory = { viewContext ->
-                                SurfaceViewRenderer(viewContext).also { renderer ->
-                                    renderer.init(eglContext, null)
-                                    renderer.setEnableHardwareScaler(true)
-                                    renderer.setMirror(false)
-                                    rendererState.value = renderer
-                                    remoteVideoTrack.addSink(renderer)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(vertical = 16.dp)
-                        )
-                        DisposableEffect(remoteVideoTrack) {
-                            onDispose {
-                                rendererState.value?.let { renderer ->
-                                    remoteVideoTrack.removeSink(renderer)
-                                    renderer.release()
-                                }
-                                rendererState.value = null
+                    DisposableEffect(remoteVideoTrack) {
+                        onDispose {
+                            rendererState.value?.let { renderer ->
+                                remoteVideoTrack.removeSink(renderer)
+                                renderer.release()
                             }
+                            rendererState.value = null
                         }
-                    } else {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(vertical = 16.dp),
-                            color = Color.Black,
-                            shape = RoundedCornerShape(20.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("Waiting for the other camera…", color = Color.White)
-                            }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            UserAvatar(
+                                name = session.peerName,
+                                colorHex = session.peerAvatarColor,
+                                size = 116.dp
+                            )
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                text = session.peerName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Waiting for video…",
+                                color = Color.White.copy(alpha = 0.75f)
+                            )
                         }
                     }
                 }
 
-                Row(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 24.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.62f),
+                                0.22f to Color.Transparent,
+                                0.68f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.78f)
+                            )
+                        )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    CallControlCircle(
-                        icon = if (session.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                        label = "Speaker",
-                        active = session.isSpeakerOn,
-                        onClick = onToggleSpeaker
+                    Column {
+                        Text(
+                            text = session.peerName,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (session.isConnected) formatDuration(session.elapsedSeconds)
+                            else if (session.isIncoming) "Connecting…" else "Calling…",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White.copy(alpha = 0.88f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CallControlCircle(
+                            icon = if (session.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            label = "Speaker",
+                            active = session.isSpeakerOn,
+                            onClick = onToggleSpeaker
+                        )
+                        CallControlCircle(
+                            icon = if (session.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            label = if (session.isMuted) "Unmute" else "Mute",
+                            active = session.isMuted,
+                            onClick = onToggleMute
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Surface(
+                                shape = CircleShape,
+                                color = CallRed,
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onEndCall() }
+                                    .testTag("end_call_button")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CallEnd,
+                                        contentDescription = "End call",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "End",
+                                color = Color.White.copy(alpha = 0.9f),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0A241E), Color(0xFF0B141A), Color(0xFF091A16))
+                        )
                     )
-                    CallControlCircle(
-                        icon = if (session.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                        label = if (session.isMuted) "Unmute" else "Mute",
-                        active = session.isMuted,
-                        onClick = onToggleMute
-                    )
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 32.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
-                            shape = CircleShape,
-                            color = CallRed,
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .clickable { onEndCall() }
-                                .testTag("end_call_button")
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.White.copy(alpha = 0.12f)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CallEnd,
-                                    contentDescription = "End call",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
+                            Text(
+                                text = "Voice call • Peer connection",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.88f),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            )
                         }
+                        Spacer(Modifier.height(36.dp))
+                        UserAvatar(
+                            name = session.peerName,
+                            colorHex = session.peerAvatarColor,
+                            size = 112.dp
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            text = session.peerName,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = Color.White,
+                            textAlign = TextAlign.Center
+                        )
                         Spacer(Modifier.height(8.dp))
-                        Text("End", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            text = if (session.isConnected) formatDuration(session.elapsedSeconds)
+                            else if (session.isIncoming) "Connecting…" else "Calling…",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color(0xFFA7C7BD),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 24.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CallControlCircle(
+                            icon = if (session.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            label = "Speaker",
+                            active = session.isSpeakerOn,
+                            onClick = onToggleSpeaker
+                        )
+                        CallControlCircle(
+                            icon = if (session.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            label = if (session.isMuted) "Unmute" else "Mute",
+                            active = session.isMuted,
+                            onClick = onToggleMute
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Surface(
+                                shape = CircleShape,
+                                color = CallRed,
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onEndCall() }
+                                    .testTag("end_call_button")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CallEnd,
+                                        contentDescription = "End call",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text("End", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
