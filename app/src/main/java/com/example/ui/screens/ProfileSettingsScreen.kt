@@ -18,6 +18,7 @@ import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.google.zxing.ResultPoint
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,7 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.UserPrivate
@@ -664,32 +667,55 @@ private fun CompactQrScannerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(16.dp))
-                AndroidView(
+                Box(
                     modifier = Modifier
                         .size(208.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .align(Alignment.CenterHorizontally),
-                    factory = { context ->
-                        DecoratedBarcodeView(context).apply {
-                            scannerView = this
-                            decodeContinuous(object : BarcodeCallback {
-                                override fun barcodeResult(result: BarcodeResult?) {
-                                    val value = result?.text?.takeIf { it.isNotBlank() } ?: return
-                                    if (!hasScanned) {
-                                        hasScanned = true
-                                        pause()
-                                        post { onScanned(value) }
+                        .align(Alignment.CenterHorizontally)
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            DecoratedBarcodeView(context).apply {
+                                scannerView = this
+                                decodeContinuous(object : BarcodeCallback {
+                                    override fun barcodeResult(result: BarcodeResult?) {
+                                        val value = result?.text?.takeIf { it.isNotBlank() } ?: return
+                                        if (!hasScanned) {
+                                            hasScanned = true
+                                            pause()
+                                            post { onScanned(value) }
+                                        }
                                     }
-                                }
 
-                                override fun possibleResultPoints(resultPoints: List<ResultPoint>?) = Unit
-                            })
+                                    override fun possibleResultPoints(resultPoints: List<ResultPoint>?) = Unit
+                                })
+                            }
+                        },
+                        update = { view ->
+                            if (scannerView !== view) scannerView = view
                         }
-                    },
-                    update = { view ->
-                        if (scannerView !== view) scannerView = view
+                    )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val corner = 30.dp.toPx()
+                        val stroke = 4.dp.toPx()
+                        val mint = Color(0xFFD9F2E6)
+                        val width = size.width
+                        val height = size.height
+                        // Top-left
+                        drawLine(mint, Offset(0f, corner), Offset(0f, 0f), stroke, cap = StrokeCap.Round)
+                        drawLine(mint, Offset(0f, 0f), Offset(corner, 0f), stroke, cap = StrokeCap.Round)
+                        // Top-right
+                        drawLine(mint, Offset(width - corner, 0f), Offset(width, 0f), stroke, cap = StrokeCap.Round)
+                        drawLine(mint, Offset(width, 0f), Offset(width, corner), stroke, cap = StrokeCap.Round)
+                        // Bottom-left
+                        drawLine(mint, Offset(0f, height - corner), Offset(0f, height), stroke, cap = StrokeCap.Round)
+                        drawLine(mint, Offset(0f, height), Offset(corner, height), stroke, cap = StrokeCap.Round)
+                        // Bottom-right
+                        drawLine(mint, Offset(width - corner, height), Offset(width, height), stroke, cap = StrokeCap.Round)
+                        drawLine(mint, Offset(width, height - corner), Offset(width, height), stroke, cap = StrokeCap.Round)
                     }
-                )
+                }
                 Spacer(Modifier.height(12.dp))
                 Surface(
                     shape = CircleShape,
