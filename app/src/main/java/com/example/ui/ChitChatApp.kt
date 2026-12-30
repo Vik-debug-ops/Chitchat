@@ -364,7 +364,7 @@ fun ChitChatApp(
                             peerId = openChat.peerIdFor(uid),
                             peerName = openChat.titleFor(uid),
                             peerAvatarColor = openChat.avatarColorFor(uid),
-                            callType = type,
+                            type = type,
                             chatId = openChat.id
                         )
                     },
@@ -637,7 +637,7 @@ fun ChitChatApp(
                                             peerId = openChat.peerIdFor(uid),
                                             peerName = openChat.titleFor(uid),
                                             peerAvatarColor = openChat.avatarColorFor(uid),
-                                            callType = type,
+                                            type = type,
                                             chatId = openChat.id
                                         )
                                     },
