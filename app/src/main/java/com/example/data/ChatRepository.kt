@@ -497,6 +497,86 @@ class ChatRepository(
         }
     }
 
+    suspend fun updateGroupTitle(chatId: String, title: String): Result<Unit> {
+        val safeTitle = title.trim().take(80)
+        if (safeTitle.isBlank()) {
+            return Result.failure(IllegalArgumentException("Group name cannot be empty."))
+        }
+
+        return try {
+            val uid = requireUserId()
+            val ref = db.collection("chats").document(chatId)
+            val snapshot = ref.get().await()
+            check(snapshot.exists()) { "Group no longer exists." }
+            check(snapshot.getString("chatType") == "GROUP") { "This conversation is not a group." }
+            check(snapshot.getString("createdBy") == uid) { "Only the group admin can rename this group." }
+            ref.update(
+                mapOf(
+                    "groupTitle" to safeTitle,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun removeGroupMember(chatId: String, memberId: String): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            val ref = db.collection("chats").document(chatId)
+            val snapshot = ref.get().await()
+            check(snapshot.exists()) { "Group no longer exists." }
+            check(snapshot.getString("chatType") == "GROUP") { "This conversation is not a group." }
+            check(snapshot.getString("createdBy") == uid) { "Only the group admin can remove members." }
+            check(memberId != uid) { "The group admin cannot remove themselves." }
+
+            val members = (snapshot.get("memberUids") as? List<*>)
+                ?.filterIsInstance<String>()
+                .orEmpty()
+            check(memberId in members) { "This member is no longer in the group." }
+            check(members.size > 1) { "A group must have at least one member." }
+
+            fun stringMap(field: String): Map<String, String> =
+                (snapshot.get(field) as? Map<*, *>)
+                    ?.entries
+                    ?.mapNotNull { (key, value) ->
+                        if (key is String && value is String && key != memberId) key to value else null
+                    }
+                    ?.toMap()
+                    .orEmpty()
+
+            val unreadCounts = (snapshot.get("unreadCounts") as? Map<*, *>)
+                ?.entries
+                ?.mapNotNull { (key, value) ->
+                    if (key is String && key != memberId && value is Number) key to value.toLong() else null
+                }
+                ?.toMap()
+                .orEmpty()
+
+            ref.update(
+                mapOf(
+                    "memberUids" to members.filterNot { it == memberId },
+                    "memberNames" to stringMap("memberNames"),
+                    "memberColors" to stringMap("memberColors"),
+                    "memberPhotos" to stringMap("memberPhotos"),
+                    "unreadCounts" to unreadCounts,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
     // --- Messages ---
 
     fun observeMessages(
