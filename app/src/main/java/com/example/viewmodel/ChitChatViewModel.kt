@@ -526,8 +526,8 @@ class ChitChatViewModel(
         val incoming = _incomingCall.value ?: return
         viewModelScope.launch {
             callSignaling.rejectCall(incoming.id, currentUserId)
+                .onSuccess { _incomingCall.value = null }
                 .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Could not reject call.") }
-            _incomingCall.value = null
         }
     }
 
