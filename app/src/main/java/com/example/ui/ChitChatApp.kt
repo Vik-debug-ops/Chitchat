@@ -161,7 +161,7 @@ fun ChitChatApp(
                 request.chatId
             )
         } else if (request != null) {
-            snackbarHostState.showSnackbar("Microphone and camera permission are required for this call.")
+            android.widget.Toast.makeText(context, "Microphone and camera permission are required for this call.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
     fun beginCall(
