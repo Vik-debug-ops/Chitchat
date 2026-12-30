@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -353,7 +354,7 @@ fun IncomingCallDialog(
         onDismissRequest = onDecline,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
@@ -366,12 +367,13 @@ fun IncomingCallDialog(
                 )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 28.dp, vertical = 36.dp)
+                .padding(horizontal = 28.dp, vertical = 24.dp)
         ) {
+            val compactLayout = maxHeight < 700.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(vertical = 28.dp),
+                    .padding(vertical = if (compactLayout) 12.dp else 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -382,17 +384,17 @@ fun IncomingCallDialog(
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(Modifier.height(44.dp))
+                    Spacer(Modifier.height(if (compactLayout) 20.dp else 44.dp))
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.18f),
-                        modifier = Modifier.size(156.dp)
+                        modifier = Modifier.size(if (compactLayout) 124.dp else 156.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            UserAvatar(name = callerName, colorHex = avatarColor, size = 128.dp)
+                            UserAvatar(name = callerName, colorHex = avatarColor, size = if (compactLayout) 104.dp else 128.dp)
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(if (compactLayout) 14.dp else 24.dp))
                     Text(
                         text = callerName,
                         style = MaterialTheme.typography.headlineMedium,
@@ -416,7 +418,7 @@ fun IncomingCallDialog(
                         Surface(
                             shape = CircleShape,
                             color = CallRed,
-                            modifier = Modifier.size(76.dp).clip(CircleShape).clickable(onClick = onDecline)
+                            modifier = Modifier.size(if (compactLayout) 68.dp else 76.dp).clip(CircleShape).clickable(onClick = onDecline)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.CallEnd, contentDescription = "Decline call", tint = Color.White, modifier = Modifier.size(28.dp))
@@ -429,7 +431,7 @@ fun IncomingCallDialog(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(76.dp).clip(CircleShape).clickable(onClick = onAnswer)
+                            modifier = Modifier.size(if (compactLayout) 68.dp else 76.dp).clip(CircleShape).clickable(onClick = onAnswer)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(

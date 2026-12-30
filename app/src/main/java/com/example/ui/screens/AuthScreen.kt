@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -188,8 +186,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                 .widthIn(max = 460.dp)
-                .verticalScroll(rememberScrollState())
+                .widthIn(max = 460.dp)
                 .padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -375,8 +372,7 @@ fun NameSetupScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                 .widthIn(max = 460.dp)
-                .verticalScroll(rememberScrollState())
+                .widthIn(max = 460.dp)
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

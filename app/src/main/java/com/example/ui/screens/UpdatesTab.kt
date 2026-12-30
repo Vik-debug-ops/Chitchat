@@ -436,8 +436,7 @@ private fun StatusViewerDialog(
                 .background(Brush.verticalGradient(listOf(palette.start, palette.end)))
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .clickable { onDismiss() }
-        ) {
+                ) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 LinearProgressIndicator(
                     progress = { progress },
@@ -511,7 +510,8 @@ private fun StatusViewerDialog(
                                         setOnPreparedListener { player -> player.isLooping = true; start() }
                                     }
                                 },
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                onRelease = { videoView -> videoView.stopPlayback() }
                             )
                         }
                         else -> Text(status.caption, style = MaterialTheme.typography.displaySmall,
