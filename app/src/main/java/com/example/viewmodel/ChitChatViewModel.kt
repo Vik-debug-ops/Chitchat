@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.webrtc.EglBase
+import org.webrtc.VideoTrack
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChitChatViewModel(
@@ -80,6 +82,10 @@ class ChitChatViewModel(
     private var webRtcClient: WebRtcCallClient? = null
     private val _incomingCall = MutableStateFlow<CallSignal?>(null)
     val incomingCall: StateFlow<CallSignal?> = _incomingCall.asStateFlow()
+    private val _remoteVideoTrack = MutableStateFlow<VideoTrack?>(null)
+    val remoteVideoTrack: StateFlow<VideoTrack?> = _remoteVideoTrack.asStateFlow()
+    private val _callEglContext = MutableStateFlow<EglBase.Context?>(null)
+    val callEglContext: StateFlow<EglBase.Context?> = _callEglContext.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -460,7 +466,8 @@ class ChitChatViewModel(
         }
     }
 
-    private fun createWebRtcClient(): WebRtcCallClient = WebRtcCallClient(
+    private fun createWebRtcClient(): WebRtcCallClient {
+        val client = WebRtcCallClient(
         context = appContext,
         signaling = callSignaling,
         scope = viewModelScope,
@@ -474,9 +481,12 @@ class ChitChatViewModel(
         onDisconnected = {
             if (_activeCall.value != null) endActiveCall()
         },
-        onRemoteVideoTrack = { /* Rendered by the active-call video surface when enabled. */ },
+        onRemoteVideoTrack = { track -> _remoteVideoTrack.value = track },
         onError = { message -> _snackbarMessage.tryEmit(message) }
-    )
+        )
+        _callEglContext.value = client.eglContext
+        return client
+    }
 
     private fun startConnectedCallTimer() {
         callTimerJob?.cancel()
@@ -510,6 +520,8 @@ class ChitChatViewModel(
         _activeCall.value = null
         val client = webRtcClient
         webRtcClient = null
+        _remoteVideoTrack.value = null
+        _callEglContext.value = null
         viewModelScope.launch {
             runCatching { client?.endCall(currentUserId) }
             repository.logCall(
@@ -544,6 +556,8 @@ class ChitChatViewModel(
         callTimerJob?.cancel()
         webRtcClient?.close()
         webRtcClient = null
+        _remoteVideoTrack.value = null
+        _callEglContext.value = null
     }
 
     private companion object {
