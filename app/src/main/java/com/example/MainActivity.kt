@@ -29,9 +29,18 @@ import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : ComponentActivity() {
 
+    private val incomingCallIdState = mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incomingCallIdState.value = intent.getStringExtra("incoming_call_id")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        incomingCallIdState.value = intent?.getStringExtra("incoming_call_id")
 
         setContent {
             ChitChatTheme {
@@ -108,6 +117,8 @@ class MainActivity : ComponentActivity() {
                     key(user.uid) {
                         ChitChatApp(
                             currentUser = user,
+                            incomingCallId = incomingCallIdState.value,
+                            onIncomingCallHandled = { incomingCallIdState.value = null },
                             onSignedOut = {
                                 currentUser = null
                             }
