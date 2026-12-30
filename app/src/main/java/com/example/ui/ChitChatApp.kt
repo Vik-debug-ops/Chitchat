@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -518,7 +520,7 @@ fun ChitChatApp(
                                 NavigationBar(
                                     containerColor = MaterialTheme.colorScheme.surface,
                                     tonalElevation = 2.dp,
-                                    modifier = Modifier.height(76.dp)
+                                    modifier = Modifier.heightIn(min = 76.dp)
                                 ) {
                                     MainTab.entries.forEach { tab ->
                                         val selected = tab == currentTab
@@ -578,7 +580,11 @@ fun ChitChatApp(
                                 .fillMaxSize()
                                 .padding(innerPadding)
                         ) {
-                            when (currentTab) {
+                            AnimatedContent(
+                                targetState = currentTab,
+                                label = "main_tab_transition"
+                            ) { tab ->
+                                when (tab) {
                                 MainTab.CHATS -> ChatsTab(
                                     chatsState = filteredChatsState,
                                     currentUserId = uid,
@@ -624,6 +630,7 @@ fun ChitChatApp(
                                     },
                                     onDeleteLog = { viewModel.deleteCallLog(it) }
                                 )
+                                }
                             }
                         }
                     }
