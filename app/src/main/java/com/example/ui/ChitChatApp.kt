@@ -154,7 +154,7 @@ fun ChitChatApp(
         val request = pendingCallRequest
         pendingCallRequest = null
         if (request != null && results.values.all { it }) {
-            if (request.acceptIncoming) viewModel.acceptIncomingCall()
+            if (request.acceptIncoming) viewModel.acceptIncomingCall(request.peerName, request.peerAvatarColor)
             else viewModel.startCall(
                 request.peerId,
                 request.peerName,
@@ -199,7 +199,10 @@ fun ChitChatApp(
         val missing = required.filter {
             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
         }
-        if (missing.isEmpty()) viewModel.acceptIncomingCall()
+        if (missing.isEmpty()) viewModel.acceptIncomingCall(
+            directory.firstOrNull { it.userId == incoming.callerId }?.displayName ?: "ChitChat User",
+            directory.firstOrNull { it.userId == incoming.callerId }?.avatarColor ?: "#008069"
+        )
         else {
             pendingCallRequest = PendingCallRequest(
                 incoming.callerId, directory.firstOrNull { it.userId == incoming.callerId }?.displayName ?: "ChitChat User", directory.firstOrNull { it.userId == incoming.callerId }?.avatarColor ?: "#008069", type, acceptIncoming = true
