@@ -517,6 +517,13 @@ class ChatRepository(
                 )
             ).await()
 
+            docRef.update(
+                mapOf(
+                    "lastMessageId" to sysRef.id,
+                    "lastMessageReadBy" to listOf(me.userId)
+                )
+            ).await()
+
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -711,6 +718,8 @@ class ChatRepository(
                 mapOf(
                     "lastMessageText" to safeText.take(500),
                     "lastMessageSenderId" to uid,
+                    "lastMessageId" to msgRef.id,
+                    "lastMessageReadBy" to listOf(uid),
                     "lastMessageType" to messageType.name,
                     "lastMessageAt" to FieldValue.serverTimestamp(),
                     "unreadCounts" to updatedUnreads,
@@ -811,6 +820,18 @@ class ChatRepository(
                     db.collection("chats").document(chat.id),
                     mapOf(
                         "unreadCounts" to updatedUnreads,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+
+            if (chat.lastMessageId.isNotBlank() &&
+                unreadMessages.any { it.id == chat.lastMessageId }
+            ) {
+                batch.update(
+                    db.collection("chats").document(chat.id),
+                    mapOf(
+                        "lastMessageReadBy" to FieldValue.arrayUnion(uid),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
