@@ -245,6 +245,7 @@ fun ChitChatApp(
                 val cm = CredentialManager.create(context)
                 signOutUser(cm, scope, onSignOutComplete = onSignedOut)
             },
+            userId = uid,
             onApproveWebLink = { rawQr ->
                 scope.launch {
                     try {
