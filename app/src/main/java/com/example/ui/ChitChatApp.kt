@@ -269,8 +269,6 @@ fun ChitChatApp(
                             val token = FirebaseAuth.getInstance().currentUser
                                 ?.getIdToken(false)?.await()?.token
                                 ?: error("Sign-in expired. Please sign in again.")
-                            MediaStorage.approveWebLogin(sessionId, token)
-
                             val pairingRef = FirebaseFirestore.getInstance()
                                 .collection("web_pairing").document(sessionId)
                             pairingRef.set(
@@ -291,6 +289,7 @@ fun ChitChatApp(
                                     "deviceLabel" to "Web browser"
                                 )
                             ).await()
+                            MediaStorage.approveWebLogin(sessionId, token)
                             snackbarHostState.showSnackbar("ChitChat Web login approved.")
                         } else {
                             require(uri.host == "link") { "Unsupported ChitChat QR code." }
