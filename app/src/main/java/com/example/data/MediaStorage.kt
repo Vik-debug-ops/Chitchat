@@ -72,6 +72,31 @@ object MediaStorage {
         UploadedMedia(path, name, mime, size)
     }
 
+    suspend fun approveWebLogin(sessionId: String, firebaseToken: String) = withContext(Dispatchers.IO) {
+        require(sessionId.matches(Regex("^[a-f0-9]{64}$"))) { "Invalid web login QR" }
+        val connection = URL("https://ndwmkmyhlozirclcuule.supabase.co/functions/v1/chitchat-web-login").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 30000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $firebaseToken")
+            connection.setRequestProperty("apikey", SUPABASE_KEY)
+            val body = JSONObject().put("action", "approve-session").put("sessionId", sessionId)
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val message = runCatching { JSONObject(raw).optString("error") }.getOrNull()
+                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Web login approval failed: HTTP $code")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun uploadStatusMedia(
         context: Context,
         uri: Uri,
