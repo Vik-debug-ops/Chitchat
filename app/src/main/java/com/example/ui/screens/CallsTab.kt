@@ -39,6 +39,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +68,9 @@ import com.example.ui.components.formatChatTimestamp
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.CallRed
 import com.example.ui.theme.ChitChatThemeExtras
+import org.webrtc.EglBase
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoTrack
 
 @Composable
 fun CallsTab(
@@ -248,7 +255,9 @@ fun ActiveCallDialog(
     session: ActiveCallSession,
     onToggleMute: () -> Unit,
     onToggleSpeaker: () -> Unit,
-    onEndCall: () -> Unit
+    onEndCall: () -> Unit,
+    remoteVideoTrack: VideoTrack? = null,
+    eglContext: EglBase.Context? = null
 ) {
     Dialog(
         onDismissRequest = onEndCall,
@@ -278,8 +287,8 @@ fun ActiveCallDialog(
                         color = Color.White.copy(alpha = 0.12f)
                     ) {
                         Text(
-                            text = if (session.callType == CallType.VIDEO) "Video call preview • No live media server"
-                            else "Voice call preview • No live media server",
+                            text = if (session.callType == CallType.VIDEO) "Video call • Peer connection"
+                            else "Voice call • Peer connection",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White.copy(alpha = 0.88f),
                             textAlign = TextAlign.Center,
@@ -306,6 +315,49 @@ fun ActiveCallDialog(
                         color = Color(0xFFA7C7BD),
                         fontWeight = FontWeight.Medium
                     )
+                }
+
+                if (session.callType == CallType.VIDEO) {
+                    if (remoteVideoTrack != null && eglContext != null) {
+                        val rendererState = remember { mutableStateOf<SurfaceViewRenderer?>(null) }
+                        AndroidView(
+                            factory = { viewContext ->
+                                SurfaceViewRenderer(viewContext).also { renderer ->
+                                    renderer.init(eglContext, null)
+                                    renderer.setEnableHardwareScaler(true)
+                                    renderer.setMirror(false)
+                                    rendererState.value = renderer
+                                    remoteVideoTrack.addSink(renderer)
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(vertical = 16.dp)
+                        )
+                        DisposableEffect(remoteVideoTrack) {
+                            onDispose {
+                                rendererState.value?.let { renderer ->
+                                    remoteVideoTrack.removeSink(renderer)
+                                    renderer.release()
+                                }
+                                rendererState.value = null
+                            }
+                        }
+                    } else {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(vertical = 16.dp),
+                            color = Color.Black,
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("Waiting for the other camera…", color = Color.White)
+                            }
+                        }
+                    }
                 }
 
                 Row(
