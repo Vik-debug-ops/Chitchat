@@ -259,42 +259,67 @@ fun ChitChatApp(
                 scope.launch {
                     try {
                         val uri = Uri.parse(rawQr)
-                        require(uri.scheme == "chitchat" && uri.host == "link") {
-                            "This is not a ChitChat Web QR code."
-                        }
+                        require(uri.scheme == "chitchat") { "This is not a ChitChat QR code." }
                         val sessionId = uri.getQueryParameter("session")
-                            ?: error("Pairing code is missing.")
-                        val qrUid = uri.getQueryParameter("uid")
-                            ?: error("Account information is missing.")
-                        require(qrUid == uid) {
-                            "This QR belongs to a different ChitChat account."
+                            ?: error("QR session is missing.")
+                        require(sessionId.matches(Regex("^[a-f0-9]{64}$"))) { "Invalid QR session." }
+
+                        if (uri.host == "web-login") {
+                            val token = FirebaseAuth.getInstance().currentUser
+                                ?.getIdToken(false)?.await()?.token
+                                ?: error("Sign-in expired. Please sign in again.")
+                            MediaStorage.approveWebLogin(sessionId, token)
+
+                            val pairingRef = FirebaseFirestore.getInstance()
+                                .collection("web_pairing").document(sessionId)
+                            pairingRef.set(
+                                mapOf(
+                                    "uid" to uid,
+                                    "status" to "pending",
+                                    "createdAt" to FieldValue.serverTimestamp(),
+                                    "expiresAt" to com.google.firebase.Timestamp(
+                                        java.util.Date(System.currentTimeMillis() + 120000)
+                                    ),
+                                    "browserLabel" to "ChitChat Web QR login"
+                                )
+                            ).await()
+                            pairingRef.update(
+                                mapOf(
+                                    "status" to "linked",
+                                    "linkedAt" to FieldValue.serverTimestamp(),
+                                    "deviceLabel" to "Web browser"
+                                )
+                            ).await()
+                            snackbarHostState.showSnackbar("ChitChat Web login approved.")
+                        } else {
+                            require(uri.host == "link") { "Unsupported ChitChat QR code." }
+                            val qrUid = uri.getQueryParameter("uid")
+                                ?: error("Account information is missing.")
+                            require(qrUid == uid) { "This QR belongs to a different ChitChat account." }
+                            val pairingRef = FirebaseFirestore.getInstance()
+                                .collection("web_pairing").document(sessionId)
+                            val snapshot = pairingRef.get().await()
+                            require(snapshot.exists() && snapshot.getString("uid") == uid) {
+                                "Pairing request not found."
+                            }
+                            require(snapshot.getString("status") == "pending") {
+                                "This QR has already been used or expired."
+                            }
+                            val expiresAt = snapshot.getTimestamp("expiresAt")
+                            require(expiresAt != null && expiresAt.toDate().time > System.currentTimeMillis()) {
+                                "QR expired. Refresh it on ChitChat Web."
+                            }
+                            pairingRef.update(
+                                mapOf(
+                                    "status" to "linked",
+                                    "linkedAt" to FieldValue.serverTimestamp(),
+                                    "deviceLabel" to "Android device"
+                                )
+                            ).await()
+                            snackbarHostState.showSnackbar("ChitChat Web linked successfully.")
                         }
-                        require(sessionId.matches(Regex("^[a-f0-9]{64}$"))) {
-                            "Invalid pairing code."
-                        }
-                        val pairingRef = FirebaseFirestore.getInstance()
-                            .collection("web_pairing").document(sessionId)
-                        val snapshot = pairingRef.get().await()
-                        require(snapshot.exists() && snapshot.getString("uid") == uid) {
-                            "Pairing request not found."
-                        }
-                        require(snapshot.getString("status") == "pending") {
-                            "This QR has already been used or expired."
-                        }
-                        val expiresAt = snapshot.getTimestamp("expiresAt")
-                        require(expiresAt != null && expiresAt.toDate().time > System.currentTimeMillis()) {
-                            "QR expired. Refresh it on ChitChat Web."
-                        }
-                        pairingRef.update(
-                            mapOf(
-                                "status" to "linked",
-                                "linkedAt" to FieldValue.serverTimestamp(),
-                                "deviceLabel" to "Android device"
-                            )
-                        ).await()
-                        snackbarHostState.showSnackbar("ChitChat Web linked successfully.")
                     } catch (error: Exception) {
-                        snackbarHostState.showSnackbar(error.localizedMessage ?: "Could not link device.")
+                        snackbarHostState.showSnackbar(error.localizedMessage ?: "Could not approve web login.")
                     }
                 }
             }
