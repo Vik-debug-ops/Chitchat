@@ -46,6 +46,7 @@ class WebRtcCallClient(
 ) {
     private val appContext = context.applicationContext
     private val egl = EglBase.create()
+    val eglContext: EglBase.Context get() = egl.eglBaseContext
     private val factory: PeerConnectionFactory
     private var peer: PeerConnection? = null
     private var audioSource: AudioSource? = null
