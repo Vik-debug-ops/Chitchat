@@ -541,3 +541,47 @@ test("Removed group members cannot read existing message history", async () => {
       .get()
   );
 });
+
+
+test("Web pairing sessions can only be linked and revoked by their owner", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const sessionId = "a".repeat(64);
+  const now = new Date();
+  const expiresAt = new Date(Date.now() + 60_000);
+
+  await assertSucceeds(aliceDb.collection("web_pairing").doc(sessionId).set({
+    uid: ALICE,
+    status: "pending",
+    createdAt: serverTimestamp(),
+    expiresAt,
+    browserLabel: "Chrome on Android"
+  }));
+
+  await assertSucceeds(
+    aliceDb.collection("web_pairing").where("uid", "==", ALICE).where("status", "==", "pending").get()
+  );
+  await assertFails(
+    bobDb.collection("web_pairing").where("uid", "==", ALICE).get()
+  );
+
+  await assertSucceeds(aliceDb.collection("web_pairing").doc(sessionId).update({
+    status: "linked",
+    linkedAt: serverTimestamp(),
+    deviceLabel: "Android device"
+  }));
+
+  await assertFails(bobDb.collection("web_pairing").doc(sessionId).update({
+    status: "revoked",
+    revokedAt: serverTimestamp()
+  }));
+
+  await assertSucceeds(aliceDb.collection("web_pairing").doc(sessionId).update({
+    status: "revoked",
+    revokedAt: serverTimestamp()
+  }));
+
+  await assertSucceeds(
+    aliceDb.collection("web_pairing").where("uid", "==", ALICE).where("status", "==", "linked").get()
+  );
+});
