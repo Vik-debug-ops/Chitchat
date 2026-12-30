@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
+import android.net.Uri
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.viewinterop.AndroidView
@@ -84,7 +85,8 @@ fun ProfileSettingsScreen(
     onSave: (String, String, String) -> Unit,
     onSignOut: () -> Unit,
     onApproveWebLink: (String) -> Unit,
-    userId: String
+    userId: String,
+    onUploadPhoto: (Uri) -> Unit
 ) {
     BackHandler { onBack() }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -132,6 +134,15 @@ fun ProfileSettingsScreen(
     var selectedColor by remember(profile?.avatarColor) {
         mutableStateOf(profile?.avatarColor ?: "#008069")
     }
+    var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    val profilePhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            selectedPhotoUri = uri
+            onUploadPhoto(uri)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -172,8 +183,22 @@ fun ProfileSettingsScreen(
             UserAvatar(
                 name = displayName.ifBlank { fallbackName },
                 colorHex = selectedColor,
-                photoUrl = profile?.photoUrl ?: fallbackPhoto,
+                photoUrl = selectedPhotoUri?.toString() ?: profile?.photoUrl ?: fallbackPhoto,
                 size = 104.dp
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { profilePhotoPicker.launch("image/*") },
+                enabled = !isBusy,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.height(42.dp)
+            ) {
+                Text(if (isBusy) "Uploading photo..." else "Change profile photo")
+            }
+            Text(
+                "JPG, PNG or WEBP • up to 5 MB",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(18.dp))
 
