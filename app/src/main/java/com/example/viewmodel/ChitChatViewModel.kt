@@ -2,6 +2,7 @@
 package com.example.viewmodel
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -407,6 +408,19 @@ class ChitChatViewModel(
             val res = repository.deleteStatus(statusId)
             res.onSuccess { _snackbarMessage.tryEmit("Status deleted") }
                 .onFailure { _snackbarMessage.tryEmit("Couldn't delete status") }
+        }
+    }
+
+    fun uploadProfilePhoto(uri: Uri) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.updateProfilePhoto(appContext, uri)
+            _isBusy.value = false
+            result.onSuccess {
+                _snackbarMessage.tryEmit("Profile photo updated")
+            }.onFailure {
+                _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't upload profile photo")
+            }
         }
     }
 
