@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.provider.Settings
 import android.net.Uri
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -125,10 +128,24 @@ fun ProfileSettingsScreen(
         onDispose { registration.remove() }
     }
     var showCameraPermissionMessage by remember { mutableStateOf(false) }
+    var cameraPermissionPermanentlyDenied by remember { mutableStateOf(false) }
+    val cameraPermissionPreferences = remember {
+        context.getSharedPreferences("chitchat_permissions", android.content.Context.MODE_PRIVATE)
+    }
     val cameraPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         showQrScanner = granted
+        if (!granted) {
+            val alreadyRequested = cameraPermissionPreferences.getBoolean("camera_requested", false)
+            val activity = context as? Activity
+            cameraPermissionPermanentlyDenied = alreadyRequested &&
+                activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
+            cameraPermissionPreferences.edit().putBoolean("camera_requested", true).apply()
+        } else {
+            cameraPermissionPermanentlyDenied = false
+            cameraPermissionPreferences.edit().putBoolean("camera_requested", true).apply()
+        }
         showCameraPermissionMessage = !granted
     }
 
@@ -571,19 +588,39 @@ fun ProfileSettingsScreen(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showCameraPermissionMessage = false },
             title = { Text("Camera permission needed") },
-            text = { Text("Allow camera access to scan the ChitChat Web QR code.") },
+            text = {
+                Text(
+                    if (cameraPermissionPermanentlyDenied) {
+                        "Camera access is blocked for ChitChat. Open app settings and allow Camera to scan a QR code."
+                    } else {
+                        "Allow camera access to scan the ChitChat Web QR code."
+                    }
+                )
+            },
             confirmButton = {
                 androidx.compose.material3.TextButton(
                     onClick = {
                         showCameraPermissionMessage = false
-                        cameraPermission.launch(Manifest.permission.CAMERA)
+                        if (cameraPermissionPermanentlyDenied) {
+                            val settingsIntent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                            context.startActivity(settingsIntent)
+                        } else {
+                            cameraPermission.launch(Manifest.permission.CAMERA)
+                        }
                     }
-                ) { Text("Allow camera") }
+                ) {
+                    Text(if (cameraPermissionPermanentlyDenied) "Open app settings" else "Allow camera")
+                }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(
                     onClick = { showCameraPermissionMessage = false }
-                ) { Text("Not now") }
+                ) {
+                    Text("Not now")
+                }
             }
         )
     }
