@@ -734,6 +734,7 @@ fun ChitChatApp(
             session = call,
             onToggleMute = { viewModel.toggleCallMute() },
             onToggleSpeaker = { viewModel.toggleCallSpeaker() },
+            onToggleCamera = { viewModel.toggleCallCamera() },
             onEndCall = { viewModel.endActiveCall() },
             remoteVideoTrack = remoteVideoTrack,
             eglContext = callEglContext
