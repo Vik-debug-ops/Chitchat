@@ -44,6 +44,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.FlashOff
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
@@ -435,6 +437,7 @@ private fun CompactQrScannerDialog(
 ) {
     var scannerView by remember { mutableStateOf<DecoratedBarcodeView?>(null) }
     var hasScanned by remember { mutableStateOf(false) }
+    var torchEnabled by remember { mutableStateOf(false) }
 
     DisposableEffect(scannerView) {
         scannerView?.resume()
@@ -467,7 +470,7 @@ private fun CompactQrScannerDialog(
                 Spacer(Modifier.height(16.dp))
                 AndroidView(
                     modifier = Modifier
-                        .size(220.dp)
+                        .size(232.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .align(Alignment.CenterHorizontally),
                     factory = { context ->
@@ -491,6 +494,27 @@ private fun CompactQrScannerDialog(
                         if (scannerView !== view) scannerView = view
                     }
                 )
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(56.dp).clip(CircleShape).clickable {
+                        torchEnabled = !torchEnabled
+                        if (torchEnabled) scannerView?.setTorchOn() else scannerView?.setTorchOff()
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (torchEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                            contentDescription = if (torchEnabled) "Turn torch off" else "Turn torch on",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("Torch", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Text("Keep the code inside the frame. Linking starts automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(
                     onClick = onDismiss,
