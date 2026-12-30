@@ -86,6 +86,8 @@ data class Chat(
     val createdBy: String = "",
     val lastMessageText: String = "",
     val lastMessageSenderId: String = "",
+    val lastMessageId: String = "",
+    val lastMessageReadBy: List<String> = emptyList(),
     val lastMessageType: String = "TEXT",
     @ServerTimestamp val lastMessageAt: Timestamp? = null,
     val unreadCounts: Map<String, Long> = emptyMap(),
