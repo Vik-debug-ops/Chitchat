@@ -148,6 +148,7 @@ class ChatRepository(
                     "displayName" to fallbackName,
                     "about" to "Hey there! I am using ChitChat.",
                     "avatarColor" to defaultColor,
+                    "nameSetupComplete" to false,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -267,6 +268,7 @@ class ChatRepository(
                     "displayName" to safeName,
                     "about" to safeAbout,
                     "avatarColor" to avatarColor,
+                    "nameSetupComplete" to true,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
