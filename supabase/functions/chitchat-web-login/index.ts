@@ -18,7 +18,7 @@ function adminClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 async function verifyFirebase(req: Request): Promise<string> {
-  const match = (req.headers.get("Authorization") ?? "").match(/^Bearer\\s+(.+)$/i);
+  const match = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i);
   if (!match) throw new Error("Missing phone sign-in token");
   const verified = await jwtVerify(match[1], jwks, { issuer: "https://securetoken.google.com/" + FIREBASE_PROJECT_ID, audience: FIREBASE_PROJECT_ID, algorithms: ["RS256"] });
   const uid = verified.payload.sub;
