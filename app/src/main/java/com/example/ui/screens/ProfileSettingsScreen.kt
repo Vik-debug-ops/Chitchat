@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -301,13 +302,15 @@ fun ProfileSettingsScreen(
                                 Text(device.label, style = MaterialTheme.typography.titleSmall)
                                 Text("Linked: ${device.linkedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text("Revoke", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.clickable {
+                            TextButton(
+                                onClick = {
                                     FirebaseFirestore.getInstance().collection("web_pairing").document(device.id)
                                         .update(mapOf("status" to "revoked", "revokedAt" to FieldValue.serverTimestamp()))
                                         .addOnFailureListener { deviceActionError = "Could not revoke this device. Try again." }
-                                }.padding(8.dp)
-                            )
+                                }
+                            ) {
+                                Text("Revoke", color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
                 }
