@@ -797,9 +797,27 @@ fun ChatThreadScreen(
             text = {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState())
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    UserAvatar(
+                        name = chat.titleFor(currentUserId),
+                        colorHex = chat.avatarColorFor(currentUserId),
+                        size = 76.dp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        chat.titleFor(currentUserId),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "${chat.memberUids.size} participants",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(18.dp))
                     if (isGroupAdmin) {
                         OutlinedTextField(
                             value = editedGroupTitle,
@@ -808,25 +826,45 @@ fun ChatThreadScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(16.dp))
                     }
-                    Text(
-                        text = "${chat.memberUids.size} members",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Members",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            chat.memberUids.size.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     chat.memberUids.forEach { memberId ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 5.dp),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            UserAvatar(
+                                name = chat.memberNames[memberId] ?: "ChitChat member",
+                                colorHex = chat.memberColors[memberId] ?: "#008069",
+                                photoUrl = chat.memberPhotos[memberId],
+                                size = 40.dp
+                            )
+                            Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     chat.memberNames[memberId] ?: "ChitChat member",
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
                                 )
                                 Text(
                                     if (memberId == chat.createdBy) "Group admin" else "Member",
@@ -840,6 +878,7 @@ fun ChatThreadScreen(
                                 }
                             }
                         }
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             },
