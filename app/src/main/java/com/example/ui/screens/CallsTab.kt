@@ -425,7 +425,7 @@ fun IncomingCallDialog(
                         Surface(
                             shape = CircleShape,
                             color = CallRed,
-                            modifier = Modifier.size(if (compactLayout) 68.dp else 76.dp).clip(CircleShape).clickable(onClick = onDecline)
+                            modifier = Modifier.size(76.dp).clip(CircleShape).clickable(onClick = onDecline)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.CallEnd, contentDescription = "Decline call", tint = Color.White, modifier = Modifier.size(28.dp))
@@ -438,7 +438,7 @@ fun IncomingCallDialog(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(if (compactLayout) 68.dp else 76.dp).clip(CircleShape).clickable(onClick = onAnswer)
+                            modifier = Modifier.size(76.dp).clip(CircleShape).clickable(onClick = onAnswer)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
