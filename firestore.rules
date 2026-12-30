@@ -493,19 +493,37 @@ service cloud.firestore {
 
       allow update: if isSignedIn() &&
         existing().uid == request.auth.uid &&
-        existing().status == 'pending' &&
-        existing().expiresAt > request.time &&
-        incoming().uid == existing().uid &&
-        incoming().status == 'linked' &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().expiresAt == existing().expiresAt &&
-        incoming().browserLabel == existing().browserLabel &&
-        incoming().linkedAt == request.time &&
-        incoming().deviceLabel is string &&
-        incoming().deviceLabel.size() <= 80 &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'linkedAt', 'deviceLabel'
-        ]);
+        (
+          (
+            existing().status == 'pending' &&
+            existing().expiresAt > request.time &&
+            incoming().uid == existing().uid &&
+            incoming().status == 'linked' &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().expiresAt == existing().expiresAt &&
+            incoming().browserLabel == existing().browserLabel &&
+            incoming().linkedAt == request.time &&
+            incoming().deviceLabel is string &&
+            incoming().deviceLabel.size() <= 80 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'linkedAt', 'deviceLabel'
+            ])
+          ) ||
+          (
+            existing().status == 'linked' &&
+            incoming().uid == existing().uid &&
+            incoming().status == 'revoked' &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().expiresAt == existing().expiresAt &&
+            incoming().browserLabel == existing().browserLabel &&
+            incoming().linkedAt == existing().linkedAt &&
+            incoming().deviceLabel == existing().deviceLabel &&
+            incoming().revokedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'revokedAt'
+            ])
+          )
+        );
 
       allow delete: if isSignedIn() && existing().uid == request.auth.uid;
     }
