@@ -60,6 +60,9 @@ class WebRtcCallClient(
     private var remoteCandidateCollection = CallSignalingRepository.CALLEE_CANDIDATES
     private var remoteDescriptionSet = false
     private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
+    // Firestore snapshots contain the full candidate collection on every update.
+    // Track candidates already queued/applied so existing ICE entries are not re-added.
+    private val receivedRemoteCandidateKeys = mutableSetOf<String>()
     private var callObserver: Job? = null
     private var candidateObserver: Job? = null
     private var released = false
@@ -284,9 +287,12 @@ class WebRtcCallClient(
         candidateObserver = scope.launch {
             signaling.observeCandidates(id, remoteCandidateCollection).collect { candidates ->
                 candidates.forEach { item ->
-                    val candidate = IceCandidate(item.sdpMid, item.sdpMLineIndex, item.candidate)
-                    if (remoteDescriptionSet) peer?.addIceCandidate(candidate)
-                    else pendingRemoteCandidates.add(candidate)
+                    val key = "${item.sdpMid.orEmpty()}|${item.sdpMLineIndex}|${item.candidate}"
+                    if (receivedRemoteCandidateKeys.add(key)) {
+                        val candidate = IceCandidate(item.sdpMid, item.sdpMLineIndex, item.candidate)
+                        if (remoteDescriptionSet) peer?.addIceCandidate(candidate)
+                        else pendingRemoteCandidates.add(candidate)
+                    }
                 }
             }
         }
