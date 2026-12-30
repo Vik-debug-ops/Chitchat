@@ -1,0 +1,97 @@
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
+const logger = require("firebase-functions/logger");
+
+initializeApp();
+
+exports.sendIncomingCallPush = onDocumentCreated(
+  {
+    document: "calls/{callId}",
+    region: "asia-south1",
+    retry: true,
+  },
+  async (event) => {
+    const call = event.data && event.data.data();
+    const callId = event.params.callId;
+    if (!call || call.status !== "ringing") return;
+
+    const callerId = call.callerId;
+    const calleeId = call.calleeId;
+    const callType = call.callType;
+    if (
+      typeof callerId !== "string" || !callerId ||
+      typeof calleeId !== "string" || !calleeId ||
+      callerId === calleeId ||
+      !["VOICE", "VIDEO"].includes(callType)
+    ) {
+      logger.warn("Ignoring malformed incoming call document", { callId });
+      return;
+    }
+
+    const db = getFirestore();
+    const [tokensSnapshot, callerSnapshot] = await Promise.all([
+      db.collection("users").doc(calleeId).collection("fcmTokens").get(),
+      db.collection("public_profiles").doc(callerId).get(),
+    ]);
+    const tokens = [...new Set(tokensSnapshot.docs
+      .map((doc) => doc.get("token"))
+      .filter((token) => typeof token === "string" && token.length > 0))];
+
+    if (tokens.length === 0) {
+      logger.info("No registered FCM tokens for call recipient", { callId, calleeId });
+      return;
+    }
+
+    const callerName = callerSnapshot.exists
+      ? (callerSnapshot.get("displayName") || "ChitChat user")
+      : "ChitChat user";
+    const messaging = getMessaging();
+    let sent = 0;
+    let failed = 0;
+
+    for (let offset = 0; offset < tokens.length; offset += 500) {
+      const batch = tokens.slice(offset, offset + 500);
+      const response = await messaging.sendEachForMulticast({
+        tokens: batch,
+        data: {
+          type: "incoming_call",
+          callId,
+          callerId,
+          callerName: String(callerName).slice(0, 80),
+          callType,
+        },
+        android: {
+          priority: "high",
+          ttl: 60 * 1000,
+          collapseKey: `call-${callId}`,
+        },
+      });
+      sent += response.successCount;
+      failed += response.failureCount;
+
+      const staleTokenIds = [];
+      response.responses.forEach((result, index) => {
+        const code = result.error && result.error.code;
+        if (
+          code === "messaging/registration-token-not-registered" ||
+          code === "messaging/invalid-registration-token"
+        ) {
+          staleTokenIds.push(batch[index]);
+        }
+      });
+      if (staleTokenIds.length) {
+        const staleDocs = await db.collection("users").doc(calleeId)
+          .collection("fcmTokens").get();
+        const staleSet = new Set(staleTokenIds);
+        const deletions = staleDocs.docs
+          .filter((doc) => staleSet.has(doc.get("token")))
+          .map((doc) => doc.ref.delete());
+        await Promise.all(deletions);
+      }
+    }
+
+    logger.info("Incoming call push dispatch finished", { callId, sent, failed });
+  }
+);
