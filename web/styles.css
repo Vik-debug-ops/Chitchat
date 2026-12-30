@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--brand:#087e70;--visual-height:100dvh;--keyboard-inset:0px}
+:root{--brand:#087e70;--visual-height:100dvh;--keyboard-inset:0px;--bottom-safe-space:max(24px,env(safe-area-inset-bottom,0px))}
 body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#e9edef;color:#172b2a}
 button,input{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 16px;transition:transform .16s ease,background .2s ease}button:active{transform:scale(.97)}button:focus-visible,input:focus-visible{outline:3px solid #087e7040;outline-offset:2px}
 .primary{background:var(--brand);color:#fff;font-weight:650}.primary:disabled{opacity:.55;cursor:wait}.hidden{display:none!important}
@@ -29,8 +29,9 @@ button,input{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padd
 .qr-close{position:absolute;right:10px;top:10px;background:#edf2ef;font-size:19px;line-height:1;padding:7px 10px;border-radius:50%}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}@keyframes rise-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes pop-in{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes message-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:700px){
- #app{height:var(--visual-height);min-height:0;overflow:hidden}
- .workspace{height:var(--visual-height);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(132px,34%) minmax(0,1fr)}
+ body{height:100%;overflow:hidden}
+ #app{height:calc(var(--visual-height) - var(--bottom-safe-space));min-height:0;overflow:hidden}
+ .workspace{height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(132px,34%) minmax(0,1fr)}
  .sidebar{min-height:0;border-right:0;border-bottom:1px solid #dce5e0}
  .side-header{min-height:58px;padding:8px 12px}.side-header strong{font-size:18px}.side-actions button{padding:9px 10px;font-size:12px}
  .section-title{padding:6px 14px}.chat-list{display:flex;overflow-x:auto;overflow-y:hidden}.chat-item{width:210px;min-width:210px;padding:10px 12px;border-right:1px solid #f0f2f1}
