@@ -144,8 +144,12 @@ fun CallsTab(
                 if (visibleLogs.isEmpty() && (showMissedOnly || otherContacts.isEmpty())) {
                     EmptyStatePanel(
                         icon = Icons.Outlined.Call,
-                        title = "No calls yet",
-                        subtitle = "Start a voice or video call from any chat. Your call history stays private to your account.",
+                        title = if (showMissedOnly) "No missed calls" else "No calls yet",
+                        subtitle = if (showMissedOnly) {
+                            "Missed calls will appear here when someone cannot reach you."
+                        } else {
+                            "Start a voice or video call from any chat. Your call history stays private to your account."
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 } else {
