@@ -493,3 +493,51 @@ test("WebRTC call signaling is restricted to caller and callee", async () => {
     })
   );
 });
+
+
+test("Removed group members cannot read existing message history", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const groupId = "group_alice_bob";
+
+  // Simulate the state after the admin removed Bob from the parent group.
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    await adminDb.collection("chats").doc(groupId).set({
+      memberUids: [ALICE],
+      memberNames: { [ALICE]: "Alice" },
+      memberColors: { [ALICE]: "#008069" },
+      chatType: "GROUP",
+      groupTitle: "Private group",
+      createdBy: ALICE,
+      lastMessageText: "Secret history",
+      lastMessageSenderId: ALICE,
+      lastMessageType: "TEXT",
+      unreadCounts: { [ALICE]: 0 },
+      createdAt: pastDate(5000),
+      updatedAt: pastDate(1000),
+    });
+    await adminDb.collection("chats").doc(groupId)
+      .collection("messages").doc("old_message").set({
+        chatId: groupId,
+        senderId: ALICE,
+        memberUids: [ALICE, BOB],
+        text: "This must no longer be visible to Bob.",
+      });
+  });
+
+  await assertSucceeds(
+    aliceDb.collection("chats").doc(groupId)
+      .collection("messages").doc("old_message").get()
+  );
+  await assertFails(
+    bobDb.collection("chats").doc(groupId)
+      .collection("messages").doc("old_message").get()
+  );
+  await assertFails(
+    bobDb.collection("chats").doc(groupId)
+      .collection("messages")
+      .where("memberUids", "array-contains", BOB)
+      .get()
+  );
+});
