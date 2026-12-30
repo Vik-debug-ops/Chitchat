@@ -44,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -348,7 +349,8 @@ fun IncomingCallDialog(
     avatarColor: String,
     callType: CallType,
     onAnswer: () -> Unit,
-    onDecline: () -> Unit
+    onDecline: () -> Unit,
+    onMessage: () -> Unit = {}
 ) {
     Dialog(
         onDismissRequest = onDecline,
@@ -409,11 +411,16 @@ fun IncomingCallDialog(
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f)
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    TextButton(onClick = onMessage) {
+                        Text("Message instead", color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
                             shape = CircleShape,
@@ -444,6 +451,7 @@ fun IncomingCallDialog(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text("Answer", color = MaterialTheme.colorScheme.onPrimary)
+                    }
                     }
                 }
             }

@@ -777,7 +777,14 @@ fun ChitChatApp(
             avatarColor = directory.firstOrNull { it.userId == ringing.callerId }?.avatarColor ?: "#008069",
             callType = CallType.safeValueOf(ringing.callType),
             onAnswer = { answerIncomingCall() },
-            onDecline = { viewModel.rejectIncomingCall() }
+            onDecline = { viewModel.rejectIncomingCall() },
+            onMessage = {
+                val caller = directory.firstOrNull { it.userId == ringing.callerId }
+                if (caller != null) {
+                    viewModel.rejectIncomingCall()
+                    viewModel.startDirectChat(caller) { currentTab = MainTab.CHATS }
+                }
+            }
         )
     }
 }
