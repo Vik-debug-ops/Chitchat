@@ -1,7 +1,10 @@
 
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.MediaRecorder
 import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
@@ -48,6 +51,8 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -71,6 +76,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +95,7 @@ import coil.ImageLoader
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -159,6 +166,54 @@ fun ChatThreadScreen(
     }
 
     val context = LocalContext.current
+    var voiceRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var voiceRecordingFile by remember { mutableStateOf<File?>(null) }
+
+    fun startVoiceRecording() {
+        runCatching {
+            val file = File(context.cacheDir, "chitchat_voice_${System.currentTimeMillis()}.m4a")
+            val recorder = MediaRecorder()
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioEncodingBitRate(96_000)
+            recorder.setAudioSamplingRate(44_100)
+            recorder.setOutputFile(file.absolutePath)
+            recorder.prepare()
+            recorder.start()
+            voiceRecordingFile = file
+            voiceRecorder = recorder
+        }.onFailure {
+            voiceRecorder?.release()
+            voiceRecorder = null
+            voiceRecordingFile = null
+            onNotify("Couldn't start voice recording. Please try again.")
+        }
+    }
+
+    fun stopVoiceRecording(send: Boolean) {
+        val recorder = voiceRecorder ?: return
+        val file = voiceRecordingFile
+        voiceRecorder = null
+        voiceRecordingFile = null
+        runCatching { recorder.stop() }
+            .onFailure { onNotify("Voice recording was too short. Try recording again.") }
+        runCatching { recorder.release() }
+        if (send && file != null && file.exists() && file.length() > 0L) {
+            onSendAttachment(Uri.fromFile(file))
+        }
+    }
+
+    val voicePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startVoiceRecording()
+        else onNotify("Microphone permission is required to record a voice message.")
+    }
+    DisposableEffect(Unit) {
+        onDispose { stopVoiceRecording(send = false) }
+    }
+
     val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onSendAttachment(uri)
     }
@@ -685,6 +740,30 @@ fun ChatThreadScreen(
                                 imageVector = Icons.Rounded.CameraAlt,
                                 contentDescription = "Take a photo",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                if (voiceRecorder != null) {
+                                    stopVoiceRecording(send = true)
+                                } else if (ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED) {
+                                    startVoiceRecording()
+                                } else {
+                                    voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                            enabled = editingMessage == null,
+                            modifier = Modifier.testTag("voice_record_button")
+                        ) {
+                            Icon(
+                                imageVector = if (voiceRecorder != null) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                                contentDescription = if (voiceRecorder != null) "Stop and send voice message" else "Record voice message",
+                                tint = if (voiceRecorder != null) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
