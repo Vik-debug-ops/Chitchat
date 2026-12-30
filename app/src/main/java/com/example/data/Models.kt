@@ -209,7 +209,8 @@ data class ActiveCallSession(
 enum class ChatFilter(val label: String) {
     ALL("All"),
     UNREAD("Unread"),
-    GROUPS("Groups")
+    GROUPS("Groups"),
+    FAVOURITES("Favourites")
 }
 
 enum class MainTab(val label: String) {

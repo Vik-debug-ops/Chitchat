@@ -71,8 +71,10 @@ fun ChatsTab(
     selectedChatId: String?,
     searchQuery: String,
     activeFilter: ChatFilter,
+    favouriteChatIds: Set<String>,
     onSearchChange: (String) -> Unit,
     onFilterChange: (ChatFilter) -> Unit,
+    onToggleFavourite: (Chat) -> Unit,
     onChatClick: (Chat) -> Unit,
     onNewChatClick: () -> Unit,
     onSelfChatClick: () -> Unit,
@@ -250,7 +252,9 @@ fun ChatsTab(
                                 chat = chat,
                                 currentUserId = currentUserId,
                                 isSelected = isSelected,
+                                isFavourite = chat.id in favouriteChatIds,
                                 onClick = { onChatClick(chat) },
+                                onToggleFavourite = { onToggleFavourite(chat) },
                                 onClearChat = { onClearChat(chat) },
                                 onDeleteConversation = { onDeleteConversation(chat) }
                             )
@@ -272,7 +276,9 @@ private fun ChatListRow(
     chat: Chat,
     currentUserId: String,
     isSelected: Boolean,
+    isFavourite: Boolean,
     onClick: () -> Unit,
+    onToggleFavourite: () -> Unit,
     onClearChat: () -> Unit,
     onDeleteConversation: () -> Unit
 ) {
@@ -377,6 +383,13 @@ private fun ChatListRow(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
+                DropdownMenuItem(
+                    text = { Text(if (isFavourite) "Remove from favourites" else "Add to favourites") },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleFavourite()
+                    }
+                )
                 DropdownMenuItem(
                     text = { Text("Clear chat") },
                     onClick = {

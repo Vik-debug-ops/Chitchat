@@ -61,6 +61,13 @@ class ChitChatViewModel(
     private val _chatFilter = MutableStateFlow(ChatFilter.ALL)
     val chatFilter: StateFlow<ChatFilter> = _chatFilter.asStateFlow()
 
+    private val favouritePreferences =
+        context.applicationContext.getSharedPreferences("chitchat_chat_preferences", Context.MODE_PRIVATE)
+    private val _favouriteChatIds = MutableStateFlow(
+        favouritePreferences.getStringSet("favourite_chat_ids", emptySet()).orEmpty().toSet()
+    )
+    val favouriteChatIds: StateFlow<Set<String>> = _favouriteChatIds.asStateFlow()
+
     private val _selectedChatId = MutableStateFlow<String?>(null)
     val selectedChatId: StateFlow<String?> = _selectedChatId.asStateFlow()
 
@@ -137,7 +144,7 @@ class ChitChatViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UiState.Loading)
 
     val filteredChatsState: StateFlow<UiState<List<Chat>>> =
-        combine(chatsState, _searchQuery, _chatFilter) { state, query, filter ->
+        combine(chatsState, _searchQuery, _chatFilter, _favouriteChatIds) { state, query, filter, favourites ->
             when (state) {
                 is UiState.Success -> {
                     val trimmed = query.trim().lowercase()
@@ -146,6 +153,7 @@ class ChitChatViewModel(
                             ChatFilter.ALL -> true
                             ChatFilter.UNREAD -> chat.unreadFor(currentUserId) > 0
                             ChatFilter.GROUPS -> chat.isGroup()
+                            ChatFilter.FAVOURITES -> chat.id in favourites
                         }
                         val matchesSearch = trimmed.isEmpty() ||
                             chat.titleFor(currentUserId).lowercase().contains(trimmed) ||
@@ -219,6 +227,15 @@ class ChitChatViewModel(
 
     fun setChatFilter(filter: ChatFilter) {
         _chatFilter.value = filter
+    }
+
+    fun toggleFavouriteChat(chatId: String) {
+        if (chatId.isBlank()) return
+        val updated = _favouriteChatIds.value.toMutableSet().apply {
+            if (!add(chatId)) remove(chatId)
+        }
+        _favouriteChatIds.value = updated
+        favouritePreferences.edit().putStringSet("favourite_chat_ids", updated.toSet()).apply()
     }
 
     fun openChat(chatId: String) {

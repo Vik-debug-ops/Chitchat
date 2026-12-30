@@ -143,6 +143,7 @@ fun ChitChatApp(
     val callsState by viewModel.callsState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val chatFilter by viewModel.chatFilter.collectAsStateWithLifecycle()
+    val favouriteChatIds by viewModel.favouriteChatIds.collectAsStateWithLifecycle()
     val replyingTo by viewModel.replyingToMessage.collectAsStateWithLifecycle()
     val editingMessage by viewModel.editingMessage.collectAsStateWithLifecycle()
     val activeCall by viewModel.activeCall.collectAsStateWithLifecycle()
@@ -504,8 +505,10 @@ fun ChitChatApp(
                                     selectedChatId = selectedChat?.id,
                                     searchQuery = searchQuery,
                                     activeFilter = chatFilter,
+                                    favouriteChatIds = favouriteChatIds,
                                     onSearchChange = { viewModel.updateSearchQuery(it) },
                                     onFilterChange = { viewModel.setChatFilter(it) },
+                                    onToggleFavourite = { viewModel.toggleFavouriteChat(it.id) },
                                     onChatClick = { viewModel.openChat(it.id) },
                                     onNewChatClick = { showNewChatSheet = true },
                                     onSelfChatClick = { viewModel.startSelfChat() },
