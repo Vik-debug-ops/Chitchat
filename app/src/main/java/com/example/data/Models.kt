@@ -161,6 +161,8 @@ data class StatusUpdate(
     val authorPhotoUrl: String? = null,
     val caption: String = "",
     val bgStyle: String = "EMERALD",
+    val mediaUrl: String? = null,
+    val mediaType: String? = null,
     val viewerUids: List<String> = emptyList(),
     val active: Boolean = true,
     @ServerTimestamp val createdAt: Timestamp? = null,
