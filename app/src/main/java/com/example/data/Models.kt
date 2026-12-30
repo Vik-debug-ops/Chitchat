@@ -195,7 +195,9 @@ data class ActiveCallSession(
     val isMuted: Boolean = false,
     val isSpeakerOn: Boolean = false,
     val isConnected: Boolean = false,
-    val elapsedSeconds: Int = 0
+    val elapsedSeconds: Int = 0,
+    val callId: String? = null,
+    val isIncoming: Boolean = false
 )
 
 enum class ChatFilter(val label: String) {
