@@ -2,3 +2,6 @@ project_id = "ndwmkmyhlozirclcuule"
 
 [functions.chitchat-media-gateway]
 verify_jwt = false
+
+[functions.chitchat-web-login]
+verify_jwt = false
