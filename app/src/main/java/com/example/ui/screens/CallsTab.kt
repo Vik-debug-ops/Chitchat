@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.HorizontalDivider
@@ -300,6 +301,7 @@ fun ActiveCallDialog(
     session: ActiveCallSession,
     onToggleMute: () -> Unit,
     onToggleSpeaker: () -> Unit,
+    onToggleCamera: () -> Unit,
     onEndCall: () -> Unit,
     remoteVideoTrack: VideoTrack? = null,
     eglContext: EglBase.Context? = null
@@ -418,6 +420,12 @@ fun ActiveCallDialog(
                             label = if (session.isMuted) "Unmute" else "Mute",
                             active = session.isMuted,
                             onClick = onToggleMute
+                        )
+                        CallControlCircle(
+                            icon = if (session.isCameraOn) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
+                            label = if (session.isCameraOn) "Camera on" else "Camera off",
+                            active = session.isCameraOn,
+                            onClick = onToggleCamera
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Surface(
