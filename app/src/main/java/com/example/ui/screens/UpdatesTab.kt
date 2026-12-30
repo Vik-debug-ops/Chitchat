@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,7 +89,8 @@ fun UpdatesTab(
     showCreateSheet: Boolean,
     onDismissCreateSheet: () -> Unit,
     onOpenCreateSheet: () -> Unit,
-    onPostStatus: (String, String) -> Unit,
+    onPostStatus: (String, String, Uri?) -> Unit,
+    isBusy: Boolean,
     onMarkViewed: (StatusUpdate) -> Unit,
     onDeleteStatus: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -225,6 +233,14 @@ fun UpdatesTab(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var caption by remember { mutableStateOf("") }
         var selectedStyle by remember { mutableStateOf("EMERALD") }
+        var selectedMediaUri by remember { mutableStateOf<Uri?>(null) }
+        var selectedMediaType by remember { mutableStateOf<String?>(null) }
+        val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) { selectedMediaUri = uri; selectedMediaType = "IMAGE" }
+        }
+        val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) { selectedMediaUri = uri; selectedMediaType = "VIDEO" }
+        }
         val palette = statusPaletteFor(selectedStyle)
 
         ModalBottomSheet(
@@ -242,6 +258,30 @@ fun UpdatesTab(
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { imagePicker.launch("image/*") },
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Add photo") }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { videoPicker.launch("video/*") },
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Add video") }
+                }
+                if (selectedMediaUri != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (selectedMediaType == "VIDEO") "Video selected" else "Photo selected",
+                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { selectedMediaUri = null; selectedMediaType = null }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Remove selected media")
+                        }
+                    }
+                }
+                Text("Images and videos up to 30 MB", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(14.dp))
 
                 // Live Preview Card
@@ -298,18 +338,18 @@ fun UpdatesTab(
                 Button(
                     onClick = {
                         if (caption.isNotBlank()) {
-                            onPostStatus(caption, selectedStyle)
+                            onPostStatus(caption, selectedStyle, selectedMediaUri)
                             onDismissCreateSheet()
                         }
                     },
-                    enabled = caption.isNotBlank(),
+                    enabled = (caption.isNotBlank() || selectedMediaUri != null) && !isBusy,
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
                         .testTag("post_status_button")
                 ) {
-                    Text("Post status")
+                    Text(if (isBusy) "Uploading..." else "Post status")
                 }
             }
         }
@@ -377,7 +417,8 @@ private fun StatusViewerDialog(
     var progress by remember(status.id) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(status.id) {
-        val steps = 50
+        val duration = if (status.mediaType == "VIDEO") 30000L else 5000L
+        val steps = (duration / 100L).toInt()
         repeat(steps) {
             delay(100L)
             progress = (it + 1) / steps.toFloat()
@@ -454,15 +495,32 @@ private fun StatusViewerDialog(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = status.caption,
-                        style = MaterialTheme.typography.displaySmall,
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
+                    when {
+                        status.mediaType == "IMAGE" && !status.mediaUrl.isNullOrBlank() -> {
+                            AsyncImage(model = status.mediaUrl, contentDescription = "Status photo",
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)))
+                        }
+                        status.mediaType == "VIDEO" && !status.mediaUrl.isNullOrBlank() -> {
+                            AndroidView(
+                                factory = { viewContext ->
+                                    VideoView(viewContext).apply {
+                                        setVideoURI(Uri.parse(status.mediaUrl))
+                                        setOnPreparedListener { player -> player.isLooping = true; start() }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        else -> Text(status.caption, style = MaterialTheme.typography.displaySmall,
+                            color = Color.White, textAlign = TextAlign.Center)
+                    }
+                }
+                if (status.caption.isNotBlank() && status.mediaUrl != null) {
+                    Text(status.caption, color = Color.White, style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp))
                 }
 
                 if (isMine) {
