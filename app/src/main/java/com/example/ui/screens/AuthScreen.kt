@@ -197,7 +197,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(240.dp)
+                    .height(270.dp)
             ) {
                 AsyncImage(
                     model = R.drawable.img_welcome_chat,
@@ -209,17 +209,17 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 )
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(30.dp))
 
             Text(
-                text = "Welcome to ChitChat",
-                style = MaterialTheme.typography.displaySmall,
+                text = "Say hello to everyone.",
+                style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Fast, real-time messaging, groups, status updates, and calls with your contacts.",
+                text = "Your people, your conversations, all in one place. Chat, share moments and stay connected.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -236,7 +236,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 FeaturePill(Icons.Rounded.Lock, "Private")
             }
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(26.dp))
 
             if (errorMessage != null) {
                 Surface(
@@ -304,7 +304,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "Your email stays strictly private to your account.",
+                text = "Private by design. Sign in securely with your Google account.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
