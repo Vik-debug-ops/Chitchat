@@ -36,12 +36,16 @@ import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +90,7 @@ fun CallsTab(
     modifier: Modifier = Modifier
 ) {
     val ext = ChitChatThemeExtras.colors
+    var showMissedOnly by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -93,20 +98,50 @@ fun CallsTab(
             .background(MaterialTheme.colorScheme.background)
     ) {
         Text(
-            text = "Recent",
-            style = MaterialTheme.typography.titleLarge,
+            text = "Calls",
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         )
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = !showMissedOnly,
+                onClick = { showMissedOnly = false },
+                label = { Text("All") },
+                shape = RoundedCornerShape(20.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                border = null
+            )
+            FilterChip(
+                selected = showMissedOnly,
+                onClick = { showMissedOnly = true },
+                label = { Text("Missed") },
+                shape = RoundedCornerShape(20.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                border = null
+            )
+        }
 
         when (callsState) {
             is UiState.Loading -> CenteredLoadingPanel(modifier = Modifier.weight(1f))
             is UiState.Error -> ErrorBannerPanel(callsState.message)
             is UiState.Success -> {
                 val logs = callsState.data
+                val visibleLogs = if (showMissedOnly) {
+                    logs.filter { CallDirection.safeValueOf(it.direction) == CallDirection.MISSED }
+                } else logs
                 val otherContacts = contacts.filter { it.userId != currentUserId }
 
-                if (logs.isEmpty() && otherContacts.isEmpty()) {
+                if (visibleLogs.isEmpty() && (showMissedOnly || otherContacts.isEmpty())) {
                     EmptyStatePanel(
                         icon = Icons.Outlined.Call,
                         title = "No calls yet",
@@ -184,7 +219,7 @@ fun CallsTab(
                             }
                         }
 
-                        if (logs.isNotEmpty()) {
+                        if (visibleLogs.isNotEmpty()) {
                             item {
                                 Text(
                                     text = "Recent calls",
@@ -193,7 +228,7 @@ fun CallsTab(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                                 )
                             }
-                            items(logs, key = { it.id }) { log ->
+                            items(visibleLogs, key = { it.id }) { log ->
                                 CallLogRow(
                                     log = log,
                                     onRedial = { onRedial(log) },
@@ -208,7 +243,7 @@ fun CallsTab(
                         } else {
                             item {
                                 Text(
-                                    text = "Your recent calls will appear here.",
+                                    text = if (showMissedOnly) "No missed calls" else "Your recent calls will appear here.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
