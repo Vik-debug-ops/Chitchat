@@ -72,6 +72,56 @@ object MediaStorage {
         UploadedMedia(path, name, mime, size)
     }
 
+    suspend fun uploadProfilePhoto(
+        context: Context,
+        uri: Uri,
+        firebaseToken: String
+    ): String = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        require(mime in setOf("image/jpeg", "image/png", "image/webp")) {
+            "Choose a JPG, PNG or WEBP image"
+        }
+        val name = queryName(context, uri) ?: "profile-photo"
+        val size = querySize(context, uri)
+            ?: throw IllegalArgumentException("Could not read the selected image size")
+        require(size in 1..(5L * 1024 * 1024)) {
+            "Profile photo must be 5 MB or smaller"
+        }
+
+        val created = postGateway(
+            JSONObject()
+                .put("action", "create-profile-upload")
+                .put("filename", name)
+                .put("contentType", mime)
+                .put("size", size),
+            firebaseToken
+        )
+        val signedUrl = created.getString("signedUrl")
+        val connection = URL(signedUrl).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "PUT"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 60000
+            connection.doOutput = true
+            connection.setFixedLengthStreamingMode(size)
+            connection.setRequestProperty("Content-Type", mime)
+            connection.setRequestProperty("apikey", SUPABASE_KEY)
+            val input = resolver.openInputStream(uri)
+                ?: throw IllegalStateException("Could not read selected image")
+            input.use { source ->
+                connection.outputStream.use { sink -> source.copyTo(sink) }
+            }
+            if (connection.responseCode !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                throw IllegalStateException("Profile photo upload failed: HTTP ${connection.responseCode} ${detail.orEmpty()}")
+            }
+        } finally {
+            connection.disconnect()
+        }
+        created.getString("publicUrl")
+    }
+
     suspend fun downloadUrl(path: String, chatId: String, firebaseToken: String): String =
         withContext(Dispatchers.IO) {
             val response = postGateway(
