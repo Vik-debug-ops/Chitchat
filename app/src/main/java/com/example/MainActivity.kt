@@ -51,8 +51,8 @@ class MainActivity : ComponentActivity() {
                         Log.d("ChitChat", "Notification permission granted: $granted")
                     }
 
-                LaunchedEffect(Unit) {
-                    if (Build.VERSION.SDK_INT >= 33) {
+                LaunchedEffect(currentUser?.uid) {
+                    if (currentUser != null && Build.VERSION.SDK_INT >= 33) {
                         val permission = Manifest.permission.POST_NOTIFICATIONS
 
                         if (ContextCompat.checkSelfPermission(
