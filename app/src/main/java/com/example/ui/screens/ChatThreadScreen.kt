@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,6 +116,7 @@ import com.example.data.Chat
 import com.example.data.Message
 import com.example.data.MessageType
 import com.example.data.MediaStorage
+import com.example.data.PublicProfile
 import com.example.data.UiState
 import com.example.ui.components.CenteredLoadingPanel
 import com.example.ui.components.ErrorBannerPanel
@@ -159,6 +161,8 @@ fun ChatThreadScreen(
     onNotify: (String) -> Unit,
     onRenameGroup: (String) -> Unit,
     onRemoveGroupMember: (String) -> Unit,
+    directoryProfiles: List<PublicProfile> = emptyList(),
+    onAddGroupMembers: (List<PublicProfile>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (showBackButton) {
@@ -251,6 +255,8 @@ fun ChatThreadScreen(
     }
     var showMediaSettings by remember { mutableStateOf(false) }
     var showGroupInfo by remember(chat.id) { mutableStateOf(false) }
+    var showAddMembersDialog by remember(chat.id) { mutableStateOf(false) }
+    var selectedNewMemberIds by remember(chat.id) { mutableStateOf<Set<String>>(emptySet()) }
 
     val ext = ChitChatThemeExtras.colors
     val clipboard = LocalClipboardManager.current
@@ -955,17 +961,15 @@ fun ChatThreadScreen(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "Members",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Text("Members", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.weight(1f))
-                        Text(
-                            chat.memberUids.size.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text(chat.memberUids.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (isGroupAdmin && chat.memberUids.size < 20) {
+                            TextButton(onClick = {
+                                selectedNewMemberIds = emptySet()
+                                showAddMembersDialog = true
+                            }) { Text("Add") }
+                        }
                     }
                     chat.memberUids.forEach { memberId ->
                         Row(
@@ -1027,6 +1031,52 @@ fun ChatThreadScreen(
                     TextButton(onClick = { showGroupInfo = false }) { Text("Cancel") }
                 }
             }
+        )
+    }
+
+    if (showAddMembersDialog) {
+        val availableMembers = directoryProfiles
+            .filter { it.userId.isNotBlank() && it.userId !in chat.memberUids }
+            .sortedBy { it.displayName.lowercase() }
+        val remainingSlots = (20 - chat.memberUids.size).coerceAtLeast(0)
+        AlertDialog(
+            onDismissRequest = { showAddMembersDialog = false },
+            title = { Text("Add group members") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text("Choose up to $remainingSlots people", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    if (availableMembers.isEmpty()) {
+                        Text("No new contacts available to add.")
+                    } else availableMembers.forEach { profile ->
+                        val checked = profile.userId in selectedNewMemberIds
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                selectedNewMemberIds = if (checked) selectedNewMemberIds - profile.userId
+                                else if (selectedNewMemberIds.size < remainingSlots) selectedNewMemberIds + profile.userId
+                                else selectedNewMemberIds
+                            }.padding(horizontal = 4.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            UserAvatar(name = profile.displayName, colorHex = profile.avatarColor, photoUrl = profile.photoUrl, size = 40.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(profile.displayName.ifBlank { "ChitChat member" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Checkbox(checked = checked, onCheckedChange = { value ->
+                                selectedNewMemberIds = if (value && selectedNewMemberIds.size < remainingSlots) selectedNewMemberIds + profile.userId
+                                else selectedNewMemberIds - profile.userId
+                            })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = selectedNewMemberIds.isNotEmpty(), onClick = {
+                    val selected = availableMembers.filter { it.userId in selectedNewMemberIds }
+                    showAddMembersDialog = false
+                    onAddGroupMembers(selected)
+                }) { Text("Add ${selectedNewMemberIds.size}") }
+            },
+            dismissButton = { TextButton(onClick = { showAddMembersDialog = false }) { Text("Cancel") } }
         )
     }
 

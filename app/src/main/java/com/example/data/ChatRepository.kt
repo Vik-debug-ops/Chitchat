@@ -561,6 +561,50 @@ class ChatRepository(
         }
     }
 
+    suspend fun addGroupMembers(chatId: String, membersToAdd: List<PublicProfile>): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            val ref = db.collection("chats").document(chatId)
+            val snapshot = ref.get().await()
+            check(snapshot.exists()) { "Group no longer exists." }
+            check(snapshot.getString("chatType") == "GROUP") { "This conversation is not a group." }
+            check(snapshot.getString("createdBy") == uid) { "Only the group admin can add members." }
+            val currentMembers = (snapshot.get("memberUids") as? List<*>)?.filterIsInstance<String>().orEmpty()
+            val eligible = membersToAdd.distinctBy { it.userId }
+                .filter { it.userId.isNotBlank() && it.userId !in currentMembers }
+            check(eligible.isNotEmpty()) { "Select at least one new member." }
+            check(currentMembers.size + eligible.size <= 20) { "Groups can have up to 20 members." }
+            fun existingMap(field: String): MutableMap<String, Any> =
+                ((snapshot.get(field) as? Map<*, *>)?.entries
+                    ?.mapNotNull { (key, value) -> if (key is String && value != null) key to value else null }
+                    ?.toMap() ?: emptyMap()).toMutableMap()
+            val names = existingMap("memberNames")
+            val colors = existingMap("memberColors")
+            val photos = existingMap("memberPhotos")
+            val unread = existingMap("unreadCounts")
+            eligible.forEach { member ->
+                names[member.userId] = member.displayName.take(80)
+                colors[member.userId] = member.avatarColor
+                member.photoUrl?.takeIf { it.isNotBlank() }?.let { photos[member.userId] = it.take(500) }
+                unread[member.userId] = 0L
+            }
+            ref.update(mapOf(
+                "memberUids" to (currentMembers + eligible.map { it.userId }),
+                "memberNames" to names,
+                "memberColors" to colors,
+                "memberPhotos" to photos,
+                "unreadCounts" to unread,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
     suspend fun removeGroupMember(chatId: String, memberId: String): Result<Unit> {
         return try {
             val uid = requireUserId()

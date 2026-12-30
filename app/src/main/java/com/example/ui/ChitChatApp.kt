@@ -346,7 +346,9 @@ fun ChitChatApp(
                         android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
                     },
                     onRenameGroup = { title -> viewModel.renameGroup(openChat, title) },
-                    onRemoveGroupMember = { memberId -> viewModel.removeGroupMember(openChat, memberId) }
+                    onRemoveGroupMember = { memberId -> viewModel.removeGroupMember(openChat, memberId) },
+                    directoryProfiles = directory,
+                    onAddGroupMembers = { members -> viewModel.addGroupMembers(openChat, members) }
                 )
             } else {
                 val ext = ChitChatThemeExtras.colors

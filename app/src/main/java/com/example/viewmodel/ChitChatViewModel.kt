@@ -302,6 +302,14 @@ class ChitChatViewModel(
         }
     }
 
+    fun addGroupMembers(chat: Chat, members: List<PublicProfile>) {
+        viewModelScope.launch {
+            repository.addGroupMembers(chat.id, members)
+                .onSuccess { _snackbarMessage.tryEmit("Members added to group") }
+                .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't add members") }
+        }
+    }
+
     fun removeGroupMember(chat: Chat, memberId: String) {
         viewModelScope.launch {
             repository.removeGroupMember(chat.id, memberId)
