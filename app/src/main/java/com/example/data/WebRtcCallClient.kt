@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -65,6 +66,7 @@ class WebRtcCallClient(
     private val receivedRemoteCandidateKeys = mutableSetOf<String>()
     private var callObserver: Job? = null
     private var candidateObserver: Job? = null
+    private var disconnectGraceJob: Job? = null
     private var released = false
 
     init {
@@ -162,13 +164,26 @@ class WebRtcCallClient(
         peer = factory.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                if (state == PeerConnection.IceConnectionState.CONNECTED ||
-                    state == PeerConnection.IceConnectionState.COMPLETED
-                ) onConnected()
-                if (state == PeerConnection.IceConnectionState.FAILED ||
-                    state == PeerConnection.IceConnectionState.DISCONNECTED ||
-                    state == PeerConnection.IceConnectionState.CLOSED
-                ) onDisconnected()
+                when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED,
+                    PeerConnection.IceConnectionState.COMPLETED -> {
+                        disconnectGraceJob?.cancel()
+                        disconnectGraceJob = null
+                        onConnected()
+                    }
+                    PeerConnection.IceConnectionState.DISCONNECTED -> {
+                        // Mobile networks can briefly drop ICE while switching Wi-Fi/cellular.
+                        // Give WebRTC a short window to recover before ending the call.
+                        disconnectGraceJob?.cancel()
+                        disconnectGraceJob = scope.launch {
+                            delay(8_000L)
+                            onDisconnected()
+                        }
+                    }
+                    PeerConnection.IceConnectionState.FAILED,
+                    PeerConnection.IceConnectionState.CLOSED -> onDisconnected()
+                    else -> Unit
+                }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) = Unit
@@ -326,6 +341,8 @@ class WebRtcCallClient(
         released = true
         callObserver?.cancel()
         candidateObserver?.cancel()
+        disconnectGraceJob?.cancel()
+        disconnectGraceJob = null
         runCatching { cameraCapturer?.stopCapture() }
         cameraCapturer?.dispose()
         videoTrack?.dispose()
