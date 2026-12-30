@@ -264,6 +264,22 @@ class ChitChatViewModel(
         }
     }
 
+    fun renameGroup(chat: Chat, title: String) {
+        viewModelScope.launch {
+            repository.updateGroupTitle(chat.id, title)
+                .onSuccess { _snackbarMessage.tryEmit("Group name updated") }
+                .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't rename group") }
+        }
+    }
+
+    fun removeGroupMember(chat: Chat, memberId: String) {
+        viewModelScope.launch {
+            repository.removeGroupMember(chat.id, memberId)
+                .onSuccess { _snackbarMessage.tryEmit("Member removed from group") }
+                .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't remove member") }
+        }
+    }
+
     fun sendOrEditMessage(text: String) {
         val chat = selectedChat.value ?: return
         val editing = _editingMessage.value
