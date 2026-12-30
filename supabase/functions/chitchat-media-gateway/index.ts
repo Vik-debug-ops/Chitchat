@@ -5,6 +5,9 @@ import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 const FIREBASE_PROJECT_ID = "chitchat-4b3c4";
 const BUCKET = "chitchat-media";
 const PROFILE_BUCKET = "chitchat-profile-images";
+const STATUS_BUCKET = "chitchat-status-media";
+const STATUS_MAX_BYTES = 30 * 1024 * 1024;
+const statusTypes = new Set(["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/quicktime","video/3gpp"]);
 const PROFILE_MAX_BYTES = 5 * 1024 * 1024;
 const profileTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -84,6 +87,21 @@ Deno.serve(async (req: Request) => {
       if (created.error || !created.data) throw new Error(created.error?.message ?? "Could not create profile photo upload link");
       const publicUrl = admin.storage.from(PROFILE_BUCKET).getPublicUrl(objectPath).data.publicUrl;
       return reply(200, { path: objectPath, signedUrl: created.data.signedUrl, publicUrl, bucket: PROFILE_BUCKET });
+    }
+
+    if (action === "create-status-upload") {
+      const filename = safeName(String(body?.filename ?? "status-media"));
+      const contentType = String(body?.contentType ?? "");
+      const size = Number(body?.size ?? 0);
+      if (!statusTypes.has(contentType)) return reply(415, { error: "Choose an image or MP4/MOV video" });
+      if (!Number.isSafeInteger(size) || size <= 0 || size > STATUS_MAX_BYTES) {
+        return reply(413, { error: "Status media must be 30 MB or smaller" });
+      }
+      const objectPath = auth.uid + "/" + crypto.randomUUID() + "-" + filename;
+      const created = await admin.storage.from(STATUS_BUCKET).createSignedUploadUrl(objectPath, { upsert: false });
+      if (created.error || !created.data) throw new Error(created.error?.message ?? "Could not create status upload link");
+      const publicUrl = admin.storage.from(STATUS_BUCKET).getPublicUrl(objectPath).data.publicUrl;
+      return reply(200, { path: objectPath, signedUrl: created.data.signedUrl, publicUrl, bucket: STATUS_BUCKET });
     }
 
     const chatId = String(body?.chatId ?? "");
