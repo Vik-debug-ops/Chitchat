@@ -1106,14 +1106,16 @@ class ChatRepository(
     suspend fun postStatus(
         author: PublicProfile,
         caption: String,
-        bgStyle: String
+        bgStyle: String,
+        mediaUrl: String? = null,
+        mediaType: String? = null
     ): Result<Unit> {
         val safeCaption = caption.trim().take(300)
-
-        if (safeCaption.isBlank()) {
-            return Result.failure(
-                IllegalArgumentException("Status text cannot be empty.")
-            )
+        if (safeCaption.isBlank() && mediaUrl.isNullOrBlank()) {
+            return Result.failure(IllegalArgumentException("Add a caption or choose a photo/video."))
+        }
+        if (!mediaUrl.isNullOrBlank() && mediaType !in setOf("IMAGE", "VIDEO")) {
+            return Result.failure(IllegalArgumentException("Invalid status media type."))
         }
 
         val docRef = db.collection("statuses").document()
@@ -1132,6 +1134,9 @@ class ChatRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+
+            mediaUrl?.takeIf { it.isNotBlank() }?.let { payload["mediaUrl"] = it.take(1000) }
+            mediaType?.takeIf { it.isNotBlank() }?.let { payload["mediaType"] = it }
 
             author.photoUrl?.takeIf { it.isNotBlank() }?.let {
                 payload["authorPhotoUrl"] = it.take(500)
