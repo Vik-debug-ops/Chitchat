@@ -89,6 +89,7 @@ import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.UserAvatar
 import com.example.ui.screens.ActiveCallDialog
 import com.example.ui.screens.CallsTab
+import com.example.ui.screens.IncomingCallDialog
 import com.example.ui.screens.ChatThreadScreen
 import com.example.ui.screens.ChatsTab
 import com.example.ui.screens.NewChatSheet
@@ -759,16 +760,12 @@ fun ChitChatApp(
     }
     val ringing = incomingCall
     if (ringing != null && call == null) {
-        AlertDialog(
-            onDismissRequest = { viewModel.rejectIncomingCall() },
-            title = { Text(if (CallType.safeValueOf(ringing.callType) == CallType.VIDEO) "Incoming video call" else "Incoming voice call") },
-            text = { Text(directory.firstOrNull { it.userId == ringing.callerId }?.displayName ?: "ChitChat User") },
-            confirmButton = {
-                TextButton(onClick = { answerIncomingCall() }) { Text("Answer") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.rejectIncomingCall() }) { Text("Decline") }
-            }
+        IncomingCallDialog(
+            callerName = directory.firstOrNull { it.userId == ringing.callerId }?.displayName ?: "ChitChat User",
+            avatarColor = directory.firstOrNull { it.userId == ringing.callerId }?.avatarColor ?: "#008069",
+            callType = CallType.safeValueOf(ringing.callType),
+            onAnswer = { answerIncomingCall() },
+            onDecline = { viewModel.rejectIncomingCall() }
         )
     }
 }
