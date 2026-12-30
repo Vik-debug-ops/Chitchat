@@ -103,6 +103,8 @@ import kotlinx.coroutines.tasks.await
 @Composable
 fun ChitChatApp(
     currentUser: FirebaseUser,
+    incomingCallId: String? = null,
+    onIncomingCallHandled: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val uid = currentUser.uid
@@ -145,6 +147,12 @@ fun ChitChatApp(
     val directory = (directoryState as? UiState.Success)?.data ?: emptyList()
 
     var currentTab by remember { mutableStateOf(MainTab.CHATS) }
+    LaunchedEffect(incomingCallId) {
+        val callId = incomingCallId ?: return@LaunchedEffect
+        viewModel.focusIncomingCall(callId)
+        currentTab = MainTab.CALLS
+        onIncomingCallHandled()
+    }
     var showNewChatSheet by remember { mutableStateOf(false) }
     var showCreateStatusSheet by remember { mutableStateOf(false) }
     var showProfileScreen by remember { mutableStateOf(false) }
