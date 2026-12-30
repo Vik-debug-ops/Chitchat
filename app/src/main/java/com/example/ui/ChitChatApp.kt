@@ -142,6 +142,7 @@ fun ChitChatApp(
     val remoteVideoTrack by viewModel.remoteVideoTrack.collectAsStateWithLifecycle()
     val callEglContext by viewModel.callEglContext.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+    val directory = (directoryState as? UiState.Success)?.data ?: emptyList()
 
     var currentTab by remember { mutableStateOf(MainTab.CHATS) }
     var showNewChatSheet by remember { mutableStateOf(false) }
@@ -218,9 +219,7 @@ fun ChitChatApp(
         }
     }
 
-    val myPrivate = (myPrivateState as? UiState.Success)?.data
-    val directory = (directoryState as? UiState.Success)?.data ?: emptyList()
-    val myPublic = directory.firstOrNull { it.userId == uid } ?: PublicProfile(
+    val myPrivate = (myPrivateState as? UiState.Success)?.data    val myPublic = directory.firstOrNull { it.userId == uid } ?: PublicProfile(
         userId = uid,
         displayName = myPrivate?.displayName ?: currentUser.displayName ?: "You",
         about = myPrivate?.about ?: "Hey there! I am using ChitChat.",
