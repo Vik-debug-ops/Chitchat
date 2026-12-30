@@ -195,6 +195,7 @@ data class ActiveCallSession(
     val callType: CallType,
     val chatId: String? = null,
     val isMuted: Boolean = false,
+    val isCameraOn: Boolean = true,
     val isSpeakerOn: Boolean = false,
     val isConnected: Boolean = false,
     val elapsedSeconds: Int = 0,
