@@ -65,6 +65,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.UserPrivate
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.ListenerRegistration
 import com.example.ui.components.UserAvatar
 import com.example.ui.components.parseHexColor
 import com.example.ui.theme.AvatarColorPalette
@@ -79,11 +82,38 @@ fun ProfileSettingsScreen(
     onBack: () -> Unit,
     onSave: (String, String, String) -> Unit,
     onSignOut: () -> Unit,
-    onApproveWebLink: (String) -> Unit
+    onApproveWebLink: (String) -> Unit,
+    userId: String
 ) {
     BackHandler { onBack() }
     val context = androidx.compose.ui.platform.LocalContext.current
     var showQrScanner by remember { mutableStateOf(false) }
+    var linkedDevices by remember { mutableStateOf<List<LinkedDevice>>(emptyList()) }
+    var deviceActionError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(userId) {
+        val registration: ListenerRegistration = FirebaseFirestore.getInstance()
+            .collection("web_pairing")
+            .whereEqualTo("uid", userId)
+            .whereEqualTo("status", "linked")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    deviceActionError = "Could not load linked devices."
+                } else {
+                    linkedDevices = snapshot?.documents.orEmpty().map { document ->
+                        LinkedDevice(
+                            id = document.id,
+                            label = document.getString("deviceLabel")
+                                ?: document.getString("browserLabel")
+                                ?: "Web browser",
+                            linkedAt = document.getTimestamp("linkedAt")?.toDate()?.toString()
+                                ?: "Recently linked"
+                        )
+                    }
+                }
+            }
+        onDispose { registration.remove() }
+    }
     var showCameraPermissionMessage by remember { mutableStateOf(false) }
     val cameraPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -250,7 +280,41 @@ fun ProfileSettingsScreen(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) { Text("Link a device") }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(24.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Linked devices", style = MaterialTheme.typography.titleMedium)
+                    Text("Browsers connected to your account", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(linkedDevices.size.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(8.dp))
+            if (linkedDevices.isEmpty()) {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Text("No linked web devices", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                linkedDevices.forEach { device ->
+                    Surface(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(device.label, style = MaterialTheme.typography.titleSmall)
+                                Text("Linked: ${device.linkedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("Revoke", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.clickable {
+                                    FirebaseFirestore.getInstance().collection("web_pairing").document(device.id)
+                                        .update(mapOf("status" to "revoked", "revokedAt" to FieldValue.serverTimestamp()))
+                                        .addOnFailureListener { deviceActionError = "Could not revoke this device. Try again." }
+                                }.padding(8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            deviceActionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+
+            Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { onSave(displayName, about, selectedColor) },
                 enabled = displayName.isNotBlank() && !isBusy,
@@ -389,3 +453,5 @@ private fun CompactQrScannerDialog(
         }
     }
 }
+
+private data class LinkedDevice(val id: String, val label: String, val linkedAt: String)
