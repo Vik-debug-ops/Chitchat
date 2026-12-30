@@ -289,7 +289,9 @@ private fun ChatListRow(
     val sentByMe = !previewCleared &&
         chat.lastMessageSenderId == currentUserId &&
         previewText.isNotBlank()
-    val peerRead = sentByMe && chat.memberUids.all { it == currentUserId } // subtle preview tick
+    val otherMembers = chat.memberUids.filterNot { it == currentUserId }
+    val peerRead = sentByMe && otherMembers.isNotEmpty() &&
+        otherMembers.all { it in chat.lastMessageReadBy }
     val rowBg = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
     else MaterialTheme.colorScheme.background
 
