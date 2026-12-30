@@ -98,6 +98,13 @@ async function createPairingQr() {
   stopPairing = onSnapshot(doc(db, "web_pairing", sessionId), snapshot => {
     if (snapshot.data()?.status === "linked") {
       localStorage.setItem("chitchat-linked-session-" + activeUser.uid, sessionId);
+      stopLinkedSession?.();
+      stopLinkedSession = onSnapshot(doc(db, "web_pairing", sessionId), linkedSnapshot => {
+        if (!linkedSnapshot.exists() || linkedSnapshot.data()?.status !== "linked") {
+          localStorage.removeItem("chitchat-linked-session-" + activeUser.uid);
+          signOut(auth).catch(showError);
+        }
+      }, showError);
       modal.querySelector("#pair-status").textContent = "Phone linked successfully.";
       modal.querySelector("small").textContent = "This browser is now linked to your ChitChat account.";
       clearTimeout(pairingTimer);
