@@ -29,7 +29,7 @@ object MediaStorage {
         firebaseToken: String
     ): UploadedMedia = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        val name = queryName(context, uri) ?: "attachment"
+        val name = queryName(context, uri) ?: uri.lastPathSegment ?: "attachment"
         val mime = resolver.getType(uri) ?: when (name.substringAfterLast('.', "").lowercase()) {
             "m4a", "mp4" -> "audio/mp4"
             "aac" -> "audio/aac"
