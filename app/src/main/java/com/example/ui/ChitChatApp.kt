@@ -551,7 +551,7 @@ fun ChitChatApp(
                                     contacts = directory,
                                     currentUserId = uid,
                                     onCallContact = { peer, type ->
-                                        viewModel.startCallPreview(peer.userId, peer.displayName, peer.avatarColor, type)
+                                        beginCall(peer.userId, peer.displayName, peer.avatarColor, type)
                                     },
                                     onRedial = { log ->
                                         viewModel.startCallPreview(
