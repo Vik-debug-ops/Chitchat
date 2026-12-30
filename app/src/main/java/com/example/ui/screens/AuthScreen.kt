@@ -339,3 +339,125 @@ private fun FeaturePill(icon: ImageVector, label: String) {
         }
     }
 }
+
+
+@Composable
+fun NameSetupScreen(
+    suggestedName: String,
+    isBusy: Boolean,
+    onContinue: (String) -> Unit
+) {
+    var displayName by remember(suggestedName) { mutableStateOf(suggestedName.take(80)) }
+    var validationMessage by remember { mutableStateOf<String?>(null) }
+    val ext = ChitChatThemeExtras.colors
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.primaryContainer.copy(
+                            alpha = if (ext.isDark) 0.18f else 0.32f
+                        ),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(76.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "👋",
+                        style = MaterialTheme.typography.headlineLarge
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "What should we call you?",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Choose the name your friends will see on ChitChat. You can change it anytime in your profile.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(28.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = displayName,
+                onValueChange = {
+                    displayName = it.take(80)
+                    validationMessage = null
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("onboarding_display_name"),
+                label = { Text("Your name") },
+                placeholder = { Text("Enter your name") },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                supportingText = {
+                    Text(validationMessage ?: "${displayName.length}/80")
+                },
+                isError = validationMessage != null
+            )
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = {
+                    val safeName = displayName.trim()
+                    if (safeName.isBlank()) {
+                        validationMessage = "Please enter your name to continue."
+                    } else {
+                        onContinue(safeName)
+                    }
+                },
+                enabled = !isBusy,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("onboarding_continue")
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(
+                    if (isBusy) "Saving..." else "Continue",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "Welcome to ChitChat",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
