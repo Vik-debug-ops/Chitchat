@@ -1,12 +1,15 @@
 
 package com.example.viewmodel
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActiveCallSession
 import com.example.data.CallDirection
 import com.example.data.CallLog
+import com.example.data.CallSignal
+import com.example.data.CallSignalingRepository
 import com.example.data.CallType
 import com.example.data.Chat
 import com.example.data.ChatFilter
@@ -17,6 +20,7 @@ import com.example.data.PublicProfile
 import com.example.data.StatusUpdate
 import com.example.data.UiState
 import com.example.data.UserPrivate
+import com.example.data.WebRtcCallClient
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -42,7 +46,8 @@ import kotlinx.coroutines.launch
 class ChitChatViewModel(
     private val repository: ChatRepository,
     val currentUserId: String,
-    private val firebaseUser: FirebaseUser?
+    private val firebaseUser: FirebaseUser?,
+    context: Context
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -70,8 +75,18 @@ class ChitChatViewModel(
     val snackbarMessage: SharedFlow<String> = _snackbarMessage.asSharedFlow()
 
     private var callTimerJob: Job? = null
+    private val appContext = context.applicationContext
+    private val callSignaling = CallSignalingRepository()
+    private var webRtcClient: WebRtcCallClient? = null
+    private val _incomingCall = MutableStateFlow<CallSignal?>(null)
+    val incomingCall: StateFlow<CallSignal?> = _incomingCall.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            callSignaling.observeIncomingCalls(currentUserId).collect { calls ->
+                _incomingCall.value = calls.firstOrNull()
+            }
+        }
         if (firebaseUser != null) {
             viewModelScope.launch {
                 val res = repository.ensureUserProfile(firebaseUser)
@@ -377,25 +392,95 @@ class ChitChatViewModel(
         }
     }
 
-    fun startCallPreview(
+    fun startCall(
         peerId: String,
         peerName: String,
         peerAvatarColor: String,
         callType: CallType,
         chatId: String? = null
     ) {
+        if (webRtcClient != null) {
+            _snackbarMessage.tryEmit("A call is already active.")
+            return
+        }
+        viewModelScope.launch {
+            val client = createWebRtcClient()
+            webRtcClient = client
+            try {
+                val callId = client.startOutgoing(peerId, callType, currentUserId)
+                _activeCall.value = ActiveCallSession(
+                    peerId = peerId,
+                    peerName = peerName,
+                    peerAvatarColor = peerAvatarColor,
+                    callType = callType,
+                    chatId = chatId,
+                    callId = callId
+                )
+                _snackbarMessage.tryEmit("Calling $peerName…")
+            } catch (error: Exception) {
+                client.close()
+                webRtcClient = null
+                _activeCall.value = null
+                _snackbarMessage.tryEmit(error.localizedMessage ?: "Could not start call.")
+            }
+        }
+    }
+
+    fun acceptIncomingCall() {
+        val incoming = _incomingCall.value ?: return
+        if (webRtcClient != null) return
+        viewModelScope.launch {
+            val client = createWebRtcClient()
+            webRtcClient = client
+            try {
+                client.acceptIncoming(incoming, currentUserId)
+                _activeCall.value = ActiveCallSession(
+                    peerId = incoming.callerId,
+                    peerName = "ChitChat User",
+                    peerAvatarColor = "#008069",
+                    callType = CallType.safeValueOf(incoming.callType),
+                    callId = incoming.id,
+                    isIncoming = true
+                )
+                _incomingCall.value = null
+            } catch (error: Exception) {
+                client.close()
+                webRtcClient = null
+                _snackbarMessage.tryEmit(error.localizedMessage ?: "Could not answer call.")
+            }
+        }
+    }
+
+    fun rejectIncomingCall() {
+        val incoming = _incomingCall.value ?: return
+        viewModelScope.launch {
+            callSignaling.rejectCall(incoming.id, currentUserId)
+                .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Could not reject call.") }
+            _incomingCall.value = null
+        }
+    }
+
+    private fun createWebRtcClient(): WebRtcCallClient = WebRtcCallClient(
+        context = appContext,
+        signaling = callSignaling,
+        scope = viewModelScope,
+        onConnected = {
+            val current = _activeCall.value
+            if (current != null) {
+                _activeCall.value = current.copy(isConnected = true)
+                if (callTimerJob == null) startConnectedCallTimer()
+            }
+        },
+        onDisconnected = {
+            if (_activeCall.value != null) endActiveCall()
+        },
+        onRemoteVideoTrack = { /* Rendered by the active-call video surface when enabled. */ },
+        onError = { message -> _snackbarMessage.tryEmit(message) }
+    )
+
+    private fun startConnectedCallTimer() {
         callTimerJob?.cancel()
-        _activeCall.value = ActiveCallSession(
-            peerId = peerId,
-            peerName = peerName,
-            peerAvatarColor = peerAvatarColor,
-            callType = callType,
-            chatId = chatId
-        )
         callTimerJob = viewModelScope.launch {
-            delay(1500L)
-            val current = _activeCall.value ?: return@launch
-            _activeCall.value = current.copy(isConnected = true)
             while (true) {
                 delay(1000L)
                 val active = _activeCall.value ?: break
@@ -406,12 +491,16 @@ class ChitChatViewModel(
 
     fun toggleCallMute() {
         val current = _activeCall.value ?: return
-        _activeCall.value = current.copy(isMuted = !current.isMuted)
+        val muted = !current.isMuted
+        webRtcClient?.setMuted(muted)
+        _activeCall.value = current.copy(isMuted = muted)
     }
 
     fun toggleCallSpeaker() {
         val current = _activeCall.value ?: return
-        _activeCall.value = current.copy(isSpeakerOn = !current.isSpeakerOn)
+        val enabled = !current.isSpeakerOn
+        webRtcClient?.setSpeaker(enabled)
+        _activeCall.value = current.copy(isSpeakerOn = enabled)
     }
 
     fun endActiveCall() {
@@ -419,13 +508,16 @@ class ChitChatViewModel(
         callTimerJob = null
         val ended = _activeCall.value ?: return
         _activeCall.value = null
+        val client = webRtcClient
+        webRtcClient = null
         viewModelScope.launch {
+            runCatching { client?.endCall(currentUserId) }
             repository.logCall(
                 peerId = ended.peerId,
                 peerName = ended.peerName,
                 peerAvatarColor = ended.peerAvatarColor,
                 callType = ended.callType,
-                direction = CallDirection.OUTGOING,
+                direction = if (ended.isIncoming) CallDirection.INCOMING else CallDirection.OUTGOING,
                 durationSeconds = ended.elapsedSeconds
             )
         }
@@ -450,6 +542,8 @@ class ChitChatViewModel(
     override fun onCleared() {
         super.onCleared()
         callTimerJob?.cancel()
+        webRtcClient?.close()
+        webRtcClient = null
     }
 
     private companion object {
