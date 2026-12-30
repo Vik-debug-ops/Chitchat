@@ -502,20 +502,21 @@ class ChitChatViewModel(
         viewModelScope.launch {
             val client = createWebRtcClient()
             webRtcClient = client
+            _activeCall.value = ActiveCallSession(
+                peerId = incoming.callerId,
+                peerName = peerName,
+                peerAvatarColor = peerAvatarColor,
+                callType = CallType.safeValueOf(incoming.callType),
+                callId = incoming.id,
+                isIncoming = true
+            )
             try {
                 client.acceptIncoming(incoming, currentUserId)
-                _activeCall.value = ActiveCallSession(
-                    peerId = incoming.callerId,
-                    peerName = peerName,
-                    peerAvatarColor = peerAvatarColor,
-                    callType = CallType.safeValueOf(incoming.callType),
-                    callId = incoming.id,
-                    isIncoming = true
-                )
                 _incomingCall.value = null
             } catch (error: Exception) {
                 client.close()
                 webRtcClient = null
+                _activeCall.value = null
                 _snackbarMessage.tryEmit(error.localizedMessage ?: "Could not answer call.")
             }
         }
