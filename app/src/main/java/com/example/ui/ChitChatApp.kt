@@ -254,6 +254,7 @@ fun ChitChatApp(
                 signOutUser(cm, scope, onSignOutComplete = onSignedOut)
             },
             userId = uid,
+            onUploadPhoto = { uri -> viewModel.uploadProfilePhoto(uri) },
             onApproveWebLink = { rawQr ->
                 scope.launch {
                     try {
