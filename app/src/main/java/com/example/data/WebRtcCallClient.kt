@@ -322,6 +322,10 @@ class WebRtcCallClient(
         audioTrack?.setEnabled(!muted)
     }
 
+    fun setCameraEnabled(enabled: Boolean) {
+        videoTrack?.setEnabled(enabled)
+    }
+
     fun setSpeaker(enabled: Boolean) {
         val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
