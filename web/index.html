@@ -15,15 +15,17 @@
       <div class="brand-mark">C</div>
       <h1>ChitChat Web</h1>
       <p>Private conversations, synced with your ChitChat account.</p>
-      <button id="sign-in" class="primary">Continue with Google</button>
+      <div class="qr-frame login-qr-frame"><canvas id="login-qr" aria-label="ChitChat Web login QR code"></canvas></div>
+      <strong id="login-status" aria-live="polite">Preparing secure login code…</strong>
       <p id="login-error" class="error" role="alert"></p>
-      <small>Sign in with the same Google account you use in ChitChat.</small>
+      <button id="refresh-login-qr" class="primary">Refresh QR code</button>
+      <small>Open ChitChat on your phone, go to Profile, then scan this code.</small>
     </section>
     <section id="workspace" class="workspace hidden">
       <aside class="sidebar">
         <header class="side-header">
           <div><strong>ChitChat</strong><small id="account-email"></small></div>
-          <div class="side-actions"><button id="show-link" class="quiet">Link phone</button><button id="sign-out" class="quiet">Sign out</button></div>
+          <div class="side-actions"><button id="sign-out" class="quiet">Sign out</button></div>
         </header>
         <div class="section-title">CHATS</div>
         <div id="chat-list" class="chat-list"></div>
