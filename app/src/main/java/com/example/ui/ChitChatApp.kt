@@ -556,7 +556,8 @@ fun ChitChatApp(
                                     showCreateSheet = showCreateStatusSheet,
                                     onDismissCreateSheet = { showCreateStatusSheet = false },
                                     onOpenCreateSheet = { showCreateStatusSheet = true },
-                                    onPostStatus = { caption, style -> viewModel.postStatus(caption, style) },
+                                    onPostStatus = { caption, style, mediaUri -> viewModel.postStatus(caption, style, mediaUri) },
+                                    isBusy = isBusy,
                                     onMarkViewed = { viewModel.markStatusViewed(it) },
                                     onDeleteStatus = { viewModel.deleteStatus(it) }
                                 )
