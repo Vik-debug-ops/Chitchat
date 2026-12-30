@@ -355,7 +355,13 @@ fun ActiveCallDialog(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = if (session.isConnected) formatDuration(session.elapsedSeconds) else "Ringing...",
+                        text = if (session.isConnected) {
+                            formatDuration(session.elapsedSeconds)
+                        } else if (session.isIncoming) {
+                            "Connecting..."
+                        } else {
+                            "Calling..."
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         color = Color(0xFFA7C7BD),
                         fontWeight = FontWeight.Medium
