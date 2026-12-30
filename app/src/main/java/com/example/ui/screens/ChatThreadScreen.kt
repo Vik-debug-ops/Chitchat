@@ -322,7 +322,12 @@ fun ChatThreadScreen(
 
                         Spacer(Modifier.width(10.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(enabled = chat.isGroup()) { showGroupInfo = true }
+                                .testTag("group_info_button")
+                        ) {
                             Text(
                                 text = chatTitle,
                                 style = MaterialTheme.typography.titleMedium,
@@ -338,18 +343,6 @@ fun ChatThreadScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                        }
-
-                        if (chat.isGroup()) {
-                            IconButton(
-                                onClick = { showGroupInfo = true },
-                                modifier = Modifier.testTag("group_info_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Info,
-                                    contentDescription = "Group info"
-                                )
-                            }
                         }
 
                         if (!chat.isSelfChat(currentUserId)) {
