@@ -554,7 +554,7 @@ fun ChitChatApp(
                                         beginCall(peer.userId, peer.displayName, peer.avatarColor, type)
                                     },
                                     onRedial = { log ->
-                                        viewModel.startCallPreview(
+                                        beginCall(
                                             log.peerId,
                                             log.peerName,
                                             log.peerAvatarColor,
@@ -633,7 +633,7 @@ fun ChitChatApp(
                                     onDeleteForMe = { viewModel.deleteMessageForMe(it) },
                                     onMarkRead = { c, msgs -> viewModel.markActiveChatRead(c, msgs) },
                                     onStartCall = { type ->
-                                        viewModel.startCallPreview(
+                                        beginCall(
                                             peerId = openChat.peerIdFor(uid),
                                             peerName = openChat.titleFor(uid),
                                             peerAvatarColor = openChat.avatarColorFor(uid),
