@@ -309,10 +309,20 @@ fun ChatThreadScreen(
     }
 
     val chatTitle = chat.titleFor(currentUserId)
+    val peerProfile = remember(directoryProfiles, chat.id, currentUserId) {
+        directoryProfiles.firstOrNull { it.userId == chat.peerIdFor(currentUserId) }
+    }
+    val canShowPeerPresence = !chat.isGroup() &&
+        !chat.isSelfChat(currentUserId) &&
+        peerProfile != null &&
+        peerProfile.lastSeenVisibility != "NOBODY"
     val subtitle = when {
         chat.isGroup() -> "${chat.memberUids.size} members"
         chat.isSelfChat(currentUserId) -> "Notes & reminders"
-        else -> "Active on ChitChat"
+        !canShowPeerPresence -> ""
+        peerProfile?.online == true -> "online"
+        peerProfile?.lastSeenAt != null -> "last seen ${formatChatTimestamp(peerProfile.lastSeenAt)}"
+        else -> "ChitChat"
     }
 
     Column(
