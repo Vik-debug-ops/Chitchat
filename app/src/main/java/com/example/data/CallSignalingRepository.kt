@@ -1,12 +1,19 @@
 package com.example.data
 
+import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Firestore signaling channel for one-to-one WebRTC calls.
@@ -51,8 +58,40 @@ class CallSignalingRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
+        try {
+            dispatchIncomingCallPush(ref.id)
+        } catch (error: Exception) {
+            Log.w("ChitChat", "Incoming call push could not be dispatched", error)
+        }
         ref.id
     }.onFailure { if (it is CancellationException) throw it }
+
+    private suspend fun dispatchIncomingCallPush(callId: String) = withContext(Dispatchers.IO) {
+        val firebaseToken = FirebaseAuth.getInstance().currentUser
+            ?.getIdToken(false)?.await()?.token
+            ?: throw IllegalStateException("Sign-in expired")
+        val connection = URL("https://ndwmkmyhlozirclcuule.supabase.co/functions/v1/chitchat-call-push")
+            .openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 10000
+            connection.readTimeout = 15000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("apikey", "sb_publishable_lIW163RzKnd70VEKp6MNOg_VOTSKyYT")
+            connection.setRequestProperty("Authorization", "Bearer $firebaseToken")
+            val payload = JSONObject().put("callId", callId).toString().toByteArray(Charsets.UTF_8)
+            connection.setFixedLengthStreamingMode(payload.size)
+            connection.outputStream.use { it.write(payload) }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Call push returned HTTP $status: $detail")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     suspend fun acceptCall(callId: String, calleeId: String, answerSdp: String): Result<Unit> =
         updateCall(callId) {
