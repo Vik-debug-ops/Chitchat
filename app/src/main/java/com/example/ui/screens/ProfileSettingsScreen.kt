@@ -206,27 +206,6 @@ fun ProfileSettingsScreen(
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            UserAvatar(
-                name = displayName.ifBlank { fallbackName },
-                colorHex = selectedColor,
-                photoUrl = selectedPhotoUri?.toString() ?: profile?.photoUrl ?: fallbackPhoto,
-                size = 104.dp
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { profilePhotoPicker.launch("image/*") },
-                enabled = !isBusy,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.height(42.dp)
-            ) {
-                Text(if (isBusy) "Uploading photo..." else "Change profile photo")
-            }
-            Text(
-                "JPG, PNG or WEBP • up to 5 MB",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(18.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -262,6 +241,27 @@ fun ProfileSettingsScreen(
                     ) { Text("Scan QR code") }
                 }
             }
+            UserAvatar(
+                name = displayName.ifBlank { fallbackName },
+                colorHex = selectedColor,
+                photoUrl = selectedPhotoUri?.toString() ?: profile?.photoUrl ?: fallbackPhoto,
+                size = 104.dp
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { profilePhotoPicker.launch("image/*") },
+                enabled = !isBusy,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.height(42.dp)
+            ) {
+                Text(if (isBusy) "Uploading photo..." else "Change profile photo")
+            }
+            Text(
+                "JPG, PNG or WEBP • up to 5 MB",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(18.dp))
             Spacer(Modifier.height(24.dp))
 
             Text(
