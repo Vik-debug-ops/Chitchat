@@ -97,6 +97,7 @@ import com.example.ui.screens.IncomingCallDialog
 import com.example.ui.screens.ChatThreadScreen
 import com.example.ui.screens.ChatsTab
 import com.example.ui.screens.NewChatSheet
+import com.example.ui.screens.NewCallSheet
 import com.example.ui.screens.ProfileSettingsScreen
 import com.example.ui.screens.NameSetupScreen
 import com.example.ui.screens.UpdatesTab
@@ -162,6 +163,7 @@ fun ChitChatApp(
         onIncomingCallHandled()
     }
     var showNewChatSheet by remember { mutableStateOf(false) }
+    var showNewCallSheet by remember { mutableStateOf(false) }
     var showCreateStatusSheet by remember { mutableStateOf(false) }
     var pendingCallRequest by remember { mutableStateOf<PendingCallRequest?>(null) }
     val callPermissionLauncher = rememberLauncherForActivityResult(
@@ -469,7 +471,7 @@ fun ChitChatApp(
                                     when (currentTab) {
                                         MainTab.CHATS -> showNewChatSheet = true
                                         MainTab.UPDATES -> showCreateStatusSheet = true
-                                        MainTab.CALLS -> showNewChatSheet = true
+                                        MainTab.CALLS -> showNewCallSheet = true
                                         MainTab.PROFILE -> Unit
                                     }
                                 },
@@ -534,11 +536,6 @@ fun ChitChatApp(
 
                                 MainTab.CALLS -> CallsTab(
                                     callsState = callsState,
-                                    contacts = directory,
-                                    currentUserId = uid,
-                                    onCallContact = { peer, type ->
-                                        beginCall(peer.userId, peer.displayName, peer.avatarColor, type)
-                                    },
                                     onRedial = { log ->
                                         beginCall(
                                             log.peerId,
@@ -738,6 +735,18 @@ fun ChitChatApp(
                 }
             }
         }
+    }
+
+    if (showNewCallSheet) {
+        NewCallSheet(
+            directory = directory,
+            currentUserId = uid,
+            onDismiss = { showNewCallSheet = false },
+            onCall = { peer, type ->
+                showNewCallSheet = false
+                beginCall(peer.userId, peer.displayName, peer.avatarColor, type)
+            }
+        )
     }
 
     if (showNewChatSheet) {

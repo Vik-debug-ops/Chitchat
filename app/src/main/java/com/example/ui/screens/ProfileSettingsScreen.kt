@@ -61,6 +61,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -163,6 +164,25 @@ fun ProfileSettingsScreen(
     var selectedColor by remember(profile?.avatarColor) {
         mutableStateOf(profile?.avatarColor ?: "#008069")
     }
+    var lastSeenVisibility by remember(profile?.lastSeenVisibility) {
+        mutableStateOf(profile?.lastSeenVisibility ?: "CONTACTS")
+    }
+    var readReceiptsEnabled by remember(profile?.readReceiptsEnabled) {
+        mutableStateOf(profile?.readReceiptsEnabled ?: true)
+    }
+    var disappearingMessagesEnabled by remember(profile?.disappearingMessagesEnabled) {
+        mutableStateOf(profile?.disappearingMessagesEnabled ?: false)
+    }
+    var appLockEnabled by remember(profile?.appLockEnabled) {
+        mutableStateOf(profile?.appLockEnabled ?: false)
+    }
+    fun savePrivacyPreference(field: String, value: Any) {
+        FirebaseFirestore.getInstance().collection("users").document(userId)
+            .update(field, value)
+            .addOnFailureListener {
+                deviceActionError = "Could not save privacy preference. Try again."
+            }
+    }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
     val profilePhotoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -212,41 +232,6 @@ fun ProfileSettingsScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        "Link a device by QR code",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Scan on your laptop or tablet",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            if (ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.CAMERA
-                                ) == PackageManager.PERMISSION_GRANTED
-                            ) {
-                                showQrScanner = true
-                            } else {
-                                cameraPermission.launch(Manifest.permission.CAMERA)
-                            }
-                        },
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) { Text("Scan QR code") }
-                }
-            }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Column(
@@ -286,6 +271,41 @@ fun ProfileSettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "Link a device by QR code",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Scan on your laptop or tablet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            if (ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.CAMERA
+                                ) == PackageManager.PERMISSION_GRANTED
+                            ) {
+                                showQrScanner = true
+                            } else {
+                                cameraPermission.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text("Scan QR code") }
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -519,6 +539,111 @@ fun ProfileSettingsScreen(
             deviceActionError?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            }
+
+            Text(
+                "PRIVACY",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .clickable {
+                                lastSeenVisibility = when (lastSeenVisibility) {
+                                    "EVERYONE" -> "CONTACTS"
+                                    "CONTACTS" -> "NOBODY"
+                                    else -> "EVERYONE"
+                                }
+                                savePrivacyPreference("lastSeenVisibility", lastSeenVisibility)
+                            }
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Last seen & online", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Who can see your activity",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            when (lastSeenVisibility) {
+                                "EVERYONE" -> "Everyone"
+                                "NOBODY" -> "Nobody"
+                                else -> "My contacts"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Read receipts", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Let others see when you've read",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = readReceiptsEnabled,
+                            onCheckedChange = {
+                                readReceiptsEnabled = it
+                                savePrivacyPreference("readReceiptsEnabled", it)
+                            }
+                        )
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Disappearing messages", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (disappearingMessagesEnabled) "Enabled for new conversations" else "Off",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = disappearingMessagesEnabled,
+                            onCheckedChange = {
+                                disappearingMessagesEnabled = it
+                                savePrivacyPreference("disappearingMessagesEnabled", it)
+                            }
+                        )
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("App lock", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Biometric lock is not available yet",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = appLockEnabled, onCheckedChange = { appLockEnabled = it }, enabled = false)
+                    }
+                }
             }
 
             Spacer(Modifier.height(20.dp))
