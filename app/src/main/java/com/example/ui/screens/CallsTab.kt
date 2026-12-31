@@ -402,7 +402,8 @@ fun IncomingCallDialog(
     callType: CallType,
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
-    onMessage: () -> Unit = {}
+    onMessage: () -> Unit = {},
+    onRemind: () -> Unit = {}
 ) {
     Dialog(
         onDismissRequest = onDecline,
@@ -464,8 +465,13 @@ fun IncomingCallDialog(
                     )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TextButton(onClick = onMessage) {
-                        Text("Message instead", color = MaterialTheme.colorScheme.onPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onMessage) {
+                            Text("Message instead", color = MaterialTheme.colorScheme.onPrimary)
+                        }
+                        TextButton(onClick = onRemind) {
+                            Text("Remind me in 5 min", color = MaterialTheme.colorScheme.onPrimary)
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(

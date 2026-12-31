@@ -79,6 +79,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
+import com.example.notifications.CallReminderReceiver
 import com.example.auth.signOutUser
 import com.example.data.CallType
 import com.example.data.CallSignal
@@ -786,6 +787,12 @@ fun ChitChatApp(
                     viewModel.rejectIncomingCall()
                     viewModel.startDirectChat(caller) { currentTab = MainTab.CHATS }
                 }
+            },
+            onRemind = {
+                val callerName = directory.firstOrNull { it.userId == ringing.callerId }?.displayName ?: "ChitChat User"
+                CallReminderReceiver.schedule(context, callerName, CallType.safeValueOf(ringing.callType))
+                viewModel.rejectIncomingCall()
+                android.widget.Toast.makeText(context, "Reminder set for 5 minutes", android.widget.Toast.LENGTH_SHORT).show()
             }
         )
     }
