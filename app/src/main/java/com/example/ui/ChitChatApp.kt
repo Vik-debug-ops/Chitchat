@@ -113,7 +113,8 @@ fun ChitChatApp(
     currentUser: FirebaseUser,
     incomingCallId: String? = null,
     onIncomingCallHandled: () -> Unit = {},
-    onSignedOut: () -> Unit
+    onSignedOut: () -> Unit,
+    onAppLockToggle: (Boolean, (Boolean) -> Unit) -> Unit
 ) {
     val uid = currentUser.uid
     val context = LocalContext.current
@@ -246,6 +247,13 @@ fun ChitChatApp(
         discoverable = true,
         online = true
     )
+
+    LaunchedEffect(myPrivate?.appLockEnabled, uid) {
+        context.getSharedPreferences("chitchat_app_lock", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("app_lock_enabled_$uid", myPrivate?.appLockEnabled == true)
+            .apply()
+    }
 
     val needsNameSetup = myPrivate?.nameSetupComplete == false
 
@@ -565,6 +573,7 @@ fun ChitChatApp(
                                                 },
                                                 userId = uid,
                                                 onUploadPhoto = { uri -> viewModel.uploadProfilePhoto(uri) },
+                                                onAppLockToggle = onAppLockToggle,
                                                 onApproveWebLink = { rawQr ->
                                                     scope.launch {
                                                         try {

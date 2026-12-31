@@ -97,7 +97,8 @@ fun ProfileSettingsScreen(
     onSignOut: () -> Unit,
     onApproveWebLink: (String) -> Unit,
     userId: String,
-    onUploadPhoto: (Uri) -> Unit
+    onUploadPhoto: (Uri) -> Unit,
+    onAppLockToggle: (Boolean, (Boolean) -> Unit) -> Unit
 ) {
     BackHandler { onBack() }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -644,12 +645,22 @@ fun ProfileSettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("App lock", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Biometric lock is not available yet",
+                                "Require fingerprint or face unlock when reopening ChitChat",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(checked = appLockEnabled, onCheckedChange = { appLockEnabled = it }, enabled = false)
+                        Switch(
+                            checked = appLockEnabled,
+                            onCheckedChange = { requested ->
+                                onAppLockToggle(requested) { authenticated ->
+                                    if (authenticated) {
+                                        appLockEnabled = requested
+                                        savePrivacyPreference("appLockEnabled", requested)
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
             }
