@@ -315,8 +315,9 @@ class ChitChatViewModel(
             _isBusy.value = true
             repository.deleteGroup(chat.id)
                 .onSuccess {
-                    _selectedChat.value = null
-                    _messagesState.value = UiState.Loading
+                    _selectedChatId.value = null
+                    _replyingToMessage.value = null
+                    _editingMessage.value = null
                     _snackbarMessage.tryEmit("Group and its messages deleted")
                 }
                 .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't delete group") }
