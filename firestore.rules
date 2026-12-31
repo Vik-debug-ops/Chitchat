@@ -485,7 +485,13 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/chats/$(chatId)) &&
           (request.auth.uid in
             get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids) &&
-          existing().senderId == request.auth.uid;
+          (
+            existing().senderId == request.auth.uid ||
+            (
+              get(/databases/$(database)/documents/chats/$(chatId)).data.chatType == 'GROUP' &&
+              get(/databases/$(database)/documents/chats/$(chatId)).data.createdBy == request.auth.uid
+            )
+          );
       }
     }
 

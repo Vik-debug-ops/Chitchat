@@ -638,6 +638,62 @@ test("Removed group members cannot read existing message history", async () => {
 });
 
 
+test("Group creator can delete messages from every member without Cloud Functions", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const now = pastDate(1000);
+  const groupId = "group_delete_free";
+
+  await assertSucceeds(aliceDb.collection("chats").doc(groupId).set({
+    memberUids: [ALICE, BOB],
+    memberNames: { [ALICE]: "Alice", [BOB]: "Bob" },
+    memberColors: { [ALICE]: "#008069", [BOB]: "#1E88E5" },
+    chatType: "GROUP",
+    groupTitle: "Delete test",
+    createdBy: ALICE,
+    lastMessageText: "",
+    lastMessageSenderId: "",
+    lastMessageType: "TEXT",
+    lastMessageAt: now,
+    unreadCounts: { [ALICE]: 0, [BOB]: 0 },
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  const messages = aliceDb.collection("chats").doc(groupId).collection("messages");
+  const bobMessages = bobDb.collection("chats").doc(groupId).collection("messages");
+  await assertSucceeds(bobMessages.doc("bob_message").set({
+    chatId: groupId,
+    senderId: BOB,
+    senderName: "Bob",
+    memberUids: [ALICE, BOB],
+    text: "Member message",
+    messageType: "TEXT",
+    readBy: [BOB],
+    edited: false,
+    deleted: false,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  await assertSucceeds(messages.doc("alice_message").set({
+    chatId: groupId,
+    senderId: ALICE,
+    senderName: "Alice",
+    memberUids: [ALICE, BOB],
+    text: "Creator message",
+    messageType: "TEXT",
+    readBy: [ALICE],
+    edited: false,
+    deleted: false,
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  await assertFails(bobDb.collection("chats").doc(groupId)
+    .collection("messages").doc("alice_message").delete());
+  await assertSucceeds(messages.doc("bob_message").delete());
+});
+
 test("Web pairing sessions can only be linked and revoked by their owner", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
   const bobDb = testEnv.authenticatedContext(BOB).firestore();

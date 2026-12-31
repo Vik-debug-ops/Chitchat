@@ -11,7 +11,6 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -621,11 +620,29 @@ class ChatRepository(
     suspend fun deleteGroup(chatId: String): Result<Unit> {
         return try {
             val uid = requireUserId()
-            val group = db.collection("chats").document(chatId).get().await()
-            check(group.exists() && group.getString("chatType") == "GROUP") { "This group no longer exists." }
-            check(group.getString("createdBy") == uid) { "Only the group creator can delete this group." }
-            FirebaseFunctions.getInstance("asia-south1").getHttpsCallable("deleteGroup")
-                .call(mapOf("chatId" to chatId)).await()
+            val groupRef = db.collection("chats").document(chatId)
+            val group = groupRef.get().await()
+            check(group.exists() && group.getString("chatType") == "GROUP") {
+                "This group no longer exists."
+            }
+            check(group.getString("createdBy") == uid) {
+                "Only the group creator can delete this group."
+            }
+
+            // Bounded batches keep group deletion available on Firebase Spark,
+            // without requiring a paid Cloud Function.
+            while (true) {
+                val page = groupRef.collection("messages")
+                    .whereArrayContains("memberUids", uid)
+                    .limit(400)
+                    .get()
+                    .await()
+                if (page.isEmpty) break
+                val batch = db.batch()
+                page.documents.forEach { message -> batch.delete(message.reference) }
+                batch.commit().await()
+            }
+            groupRef.delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

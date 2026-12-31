@@ -1,4 +1,4 @@
-name: Firebase Functions Checks and Deploy
+name: Firebase Functions Validation (Spark-compatible)
 
 on:
   push:
@@ -20,8 +20,6 @@ permissions:
 jobs:
   functions:
     runs-on: ubuntu-latest
-    env:
-      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,14 +31,6 @@ jobs:
       - name: Validate function syntax
         working-directory: functions
         run: npm run lint
-      - name: Authenticate to Google Cloud
-        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON }}
-      - name: Deploy Firebase Functions
-        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' && github.event_name != 'pull_request' }}
-        run: npx --yes firebase-tools deploy --only functions --project chitchat-4b3c4 --non-interactive
-      - name: Report skipped production deployment
-        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON == '' && github.event_name != 'pull_request' }}
-        run: echo "::notice::Function checks passed. Add FIREBASE_SERVICE_ACCOUNT_JSON to repository Actions secrets to enable automatic production deployment."
+      - name: Explain free-plan deployment limit
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        run: echo "::notice::Functions are validated but not deployed. Firebase Cloud Functions deployment requires Blaze billing; group deletion now uses Spark-compatible Firestore operations."
