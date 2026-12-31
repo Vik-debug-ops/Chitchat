@@ -174,7 +174,7 @@ fun UnreadBadge(count: Int, modifier: Modifier = Modifier) {
         Text(
             text = if (count > 99) "99+" else count.toString(),
             color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
     }
