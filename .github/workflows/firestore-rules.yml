@@ -1,0 +1,59 @@
+name: Firestore Rules Tests and Deploy
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "firestore.rules"
+      - "firestore.test.js"
+      - "firebase.json"
+      - ".github/workflows/firestore-rules.yml"
+  pull_request:
+    paths:
+      - "firestore.rules"
+      - "firestore.test.js"
+      - "firebase.json"
+      - ".github/workflows/firestore-rules.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install Firestore rules test dependencies
+        run: npm install --no-save firebase @firebase/rules-unit-testing firebase-tools
+
+      - name: Run Firestore rules tests in emulator
+        run: npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
+
+      - name: Authenticate to Google Cloud
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON }}
+
+      - name: Deploy Firestore rules
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' && github.event_name != 'pull_request' }}
+        run: npx --yes firebase-tools deploy --only firestore:rules --project chitchat-4b3c --non-interactive
+
+      - name: Report skipped production deployment
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON == '' && github.event_name != 'pull_request' }}
+        run: echo "::notice::Firestore rules tests passed. Add FIREBASE_SERVICE_ACCOUNT_JSON to repository Actions secrets to enable automatic production deployment."

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075e54">
+  <meta name="description" content="ChitChat Web">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <title>ChitChat Web</title>
+</head>
+<body>
+  <main id="app">
+    <section id="login" class="login-card">
+      <div class="brand-mark">C</div>
+      <h1>ChitChat Web</h1>
+      <p>Private conversations, synced with your ChitChat account.</p>
+      <div class="qr-frame login-qr-frame"><canvas id="login-qr" aria-label="ChitChat Web login QR code"></canvas></div>
+      <strong id="login-status" aria-live="polite">Preparing secure login code…</strong>
+      <p id="login-error" class="error" role="alert"></p>
+      <button id="refresh-login-qr" class="primary">Refresh QR code</button>
+      <small>Open ChitChat on your phone, go to Profile, then scan this code.</small>
+    </section>
+    <section id="workspace" class="workspace hidden">
+      <aside class="sidebar">
+        <header class="side-header">
+          <div><strong>ChitChat</strong><small id="account-email"></small></div>
+          <div class="side-actions"><button id="sign-out" class="quiet">Sign out</button></div>
+        </header>
+        <div class="section-title">CHATS</div>
+        <div id="chat-list" class="chat-list"></div>
+      </aside>
+      <section class="conversation">
+        <div id="welcome" class="welcome">
+          <div class="brand-mark large">C</div>
+          <h2>ChitChat Web</h2>
+          <p>Select a conversation to start messaging.</p>
+          <small>Your messages use the same secure Firebase account as the Android app.</small>
+        </div>
+        <div id="chat-panel" class="chat-panel hidden">
+          <header class="chat-header"><div id="chat-title"></div></header>
+          <div id="messages" class="messages" aria-live="polite"></div>
+          <form id="composer" class="composer">
+            <input id="message-input" maxlength="2000" autocomplete="off" placeholder="Type a message" aria-label="Message">
+            <button class="primary" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

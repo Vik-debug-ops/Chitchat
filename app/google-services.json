@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "114578930396",
+    "project_id": "chitchat-4b3c4",
+    "storage_bucket": "chitchat-4b3c4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:114578930396:android:a414b13139fad11a619219",
+        "android_client_info": {
+          "package_name": "com.aistudio.chitchat.qvzmkr"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "114578930396-4gi3173bu63iqqh839hk6n3cqhkq1fen.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.chitchat.qvzmkr",
+            "certificate_hash": "cbbadeddd8ce5d4352598f18435c19bb9f91d706"
+          }
+        },
+        {
+          "client_id": "114578930396-9dlv0nfboe3n8t6gbfapj7bog4tm651h.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDH1BrfNBZWTePhFnBv66s8cpOX0XruZcg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "114578930396-9dlv0nfboe3n8t6gbfapj7bog4tm651h.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,64 @@
+name: Deploy Cloudflare R2 Media Worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "cloudflare-r2/**"
+      - ".github/workflows/deploy-r2.yml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Diagnose Cloudflare token and ensure R2 bucket exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+
+          verify_status=$(curl --silent --show-error -o /tmp/cf-verify.json -w "%{http_code}" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/user/tokens/verify")
+          echo "Cloudflare token verification HTTP status: $verify_status"
+          jq '{success, errors}' /tmp/cf-verify.json
+
+          if [ "$verify_status" != "200" ]; then
+            echo "::error::Cloudflare token verification failed."
+            exit 1
+          fi
+
+          buckets_status=$(curl --silent --show-error -o /tmp/r2-buckets.json -w "%{http_code}" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets")
+          echo "R2 buckets API HTTP status: $buckets_status"
+          jq '{success, errors, messages}' /tmp/r2-buckets.json
+
+          if [ "$buckets_status" != "200" ]; then
+            echo "::error::Cloudflare rejected the R2 buckets request. Check the account ID and token permissions."
+            exit 1
+          fi
+
+          if ! jq -e '.result.buckets[]? | select(.name == "chitchat-media")' /tmp/r2-buckets.json >/dev/null; then
+            create_status=$(curl --silent --show-error -X POST -o /tmp/r2-create.json -w "%{http_code}" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data '{"name":"chitchat-media"}' \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets")
+            echo "R2 bucket create HTTP status: $create_status"
+            jq '{success, errors, messages}' /tmp/r2-create.json
+            [ "$create_status" = "200" ] || [ "$create_status" = "201" ]
+          else
+            echo "R2 bucket chitchat-media already exists."
+          fi
+
+      - uses: actions/checkout@v4
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare-r2
+          command: deploy
