@@ -89,6 +89,7 @@ service cloud.firestore {
              isValidOptionalString(data, 'photoUrl', 500) &&
              data.discoverable is bool &&
              data.online is bool &&
+             (!('readReceiptsEnabled' in data) || data.readReceiptsEnabled is bool) &&
              isRecentTimestamp(data.lastSeenAt) &&
              isRecentTimestamp(data.updatedAt);
     }
@@ -324,7 +325,7 @@ service cloud.firestore {
         incoming().userId == request.auth.uid &&
         incoming().keys().hasAll([
           'userId', 'displayName', 'about', 'avatarColor',
-          'discoverable', 'online', 'lastSeenAt', 'updatedAt'
+          'discoverable', 'online', 'readReceiptsEnabled', 'lastSeenAt', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
           'userId', 'displayName', 'about', 'avatarColor',

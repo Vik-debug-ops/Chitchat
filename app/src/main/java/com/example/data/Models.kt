@@ -73,6 +73,7 @@ data class PublicProfile(
     val photoUrl: String? = null,
     val discoverable: Boolean = true,
     val online: Boolean = false,
+    val readReceiptsEnabled: Boolean = true,
     @ServerTimestamp val lastSeenAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

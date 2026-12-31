@@ -93,6 +93,27 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
     })
   );
 
+  // Public read-receipt preference is owner-writable and validated.
+  await assertSucceeds(
+    aliceDb.collection("public_profiles").doc(ALICE).set({
+      userId: ALICE,
+      displayName: "Alice Sharma",
+      about: "Hey there! I am using ChitChat.",
+      avatarColor: "#008069",
+      discoverable: true,
+      online: true,
+      readReceiptsEnabled: false,
+      lastSeenAt: pastDate(1000),
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("public_profiles").doc(ALICE).update({
+      readReceiptsEnabled: true,
+      updatedAt: pastDate(500),
+    })
+  );
+
   // Another user CANNOT read or update Alice's private profile (email PII!)
   await assertFails(bobDb.collection("users").doc(ALICE).get());
   await assertFails(bobDb.collection("users").doc(ALICE).update({ about: "Hacked" }));

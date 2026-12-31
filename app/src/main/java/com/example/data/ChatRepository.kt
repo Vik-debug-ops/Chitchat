@@ -869,6 +869,15 @@ class ChatRepository(
         val unreadMessages = messages.filter {
             it.senderId != uid && !it.readBy.contains(uid)
         }
+        val senderReceiptPreferences = mutableMapOf<String, Boolean>()
+        unreadMessages.map { it.senderId }.distinct().forEach { senderId ->
+            val senderProfile = db.collection("public_profiles").document(senderId).get().await()
+            senderReceiptPreferences[senderId] =
+                senderProfile.getBoolean("readReceiptsEnabled") ?: true
+        }
+        val receiptEnabledMessages = unreadMessages.filter {
+            senderReceiptPreferences[it.senderId] != false
+        }
 
         val needsChatReset = chat.unreadFor(uid) > 0
 
@@ -898,7 +907,8 @@ class ChatRepository(
             }
 
             if (chat.lastMessageId.isNotBlank() &&
-                unreadMessages.any { it.id == chat.lastMessageId }
+                receiptEnabledMessages.any { it.id == chat.lastMessageId } &&
+                senderReceiptPreferences[chat.lastMessageSenderId] != false
             ) {
                 batch.update(
                     db.collection("chats").document(chat.id),
@@ -909,7 +919,7 @@ class ChatRepository(
                 )
             }
 
-            unreadMessages.take(25).forEach { msg ->
+            receiptEnabledMessages.take(25).forEach { msg ->
                 val newReadBy = (msg.readBy + uid).distinct().take(20)
 
                 batch.update(

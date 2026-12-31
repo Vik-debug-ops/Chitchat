@@ -177,11 +177,19 @@ fun ProfileSettingsScreen(
         mutableStateOf(profile?.appLockEnabled ?: false)
     }
     fun savePrivacyPreference(field: String, value: Any) {
-        FirebaseFirestore.getInstance().collection("users").document(userId)
+        val firestore = FirebaseFirestore.getInstance()
+        firestore.collection("users").document(userId)
             .update(field, value)
             .addOnFailureListener {
                 deviceActionError = "Could not save privacy preference. Try again."
             }
+        if (field == "readReceiptsEnabled") {
+            firestore.collection("public_profiles").document(userId)
+                .update(field, value)
+                .addOnFailureListener {
+                    deviceActionError = "Could not sync read receipt preference. Try again."
+                }
+        }
     }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
     val profilePhotoPicker = rememberLauncherForActivityResult(
