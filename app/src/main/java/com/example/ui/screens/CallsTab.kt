@@ -199,6 +199,7 @@ fun CallsTab(
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 textAlign = TextAlign.Center
                                             )
                                             Row(
