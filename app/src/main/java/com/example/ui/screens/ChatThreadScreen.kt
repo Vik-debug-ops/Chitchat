@@ -984,16 +984,6 @@ fun ChatThreadScreen(
                             }
                         }
                         Spacer(Modifier.height(24.dp))
-                        if (isGroupAdmin) {
-                            OutlinedTextField(
-                                value = editedGroupTitle,
-                                onValueChange = { if (it.length <= 80) editedGroupTitle = it },
-                                label = { Text("Group name") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(24.dp))
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1009,12 +999,6 @@ fun ChatThreadScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (isGroupAdmin && chat.memberUids.size < 20) {
-                                TextButton(onClick = {
-                                    selectedNewMemberIds = emptySet()
-                                    showAddMembersDialog = true
-                                }) { Text("Add members") }
-                            }
                         }
                         chat.memberUids.forEach { memberId ->
                             Row(
@@ -1053,6 +1037,42 @@ fun ChatThreadScreen(
                             Spacer(Modifier.height(8.dp))
                         }
                         Spacer(Modifier.height(12.dp))
+                        if (isGroupAdmin) {
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                "Creator controls",
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    OutlinedTextField(
+                                        value = editedGroupTitle,
+                                        onValueChange = { if (it.length <= 80) editedGroupTitle = it },
+                                        label = { Text("Edit group name") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (chat.memberUids.size < 20) {
+                                        Spacer(Modifier.height(8.dp))
+                                        TextButton(
+                                            onClick = {
+                                                selectedNewMemberIds = emptySet()
+                                                showAddMembersDialog = true
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Add or remove members")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (isGroupAdmin) {
                         Surface(shadowElevation = 4.dp, color = MaterialTheme.colorScheme.surface) {
