@@ -68,6 +68,10 @@ service cloud.firestore {
              data.about.size() <= 200 &&
              isValidColorHex(data.avatarColor) &&
              isValidOptionalString(data, 'photoUrl', 500) &&
+             (!('lastSeenVisibility' in data) || data.lastSeenVisibility in ['EVERYONE', 'CONTACTS', 'NOBODY']) &&
+             (!('readReceiptsEnabled' in data) || data.readReceiptsEnabled is bool) &&
+             (!('disappearingMessagesEnabled' in data) || data.disappearingMessagesEnabled is bool) &&
+             (!('appLockEnabled' in data) || data.appLockEnabled is bool) &&
              isRecentTimestamp(data.createdAt) &&
              isRecentTimestamp(data.updatedAt);
     }
@@ -243,6 +247,8 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'displayName', 'email',
                          'about', 'avatarColor', 'photoUrl',
+                         'lastSeenVisibility', 'readReceiptsEnabled',
+                         'disappearingMessagesEnabled', 'appLockEnabled',
                          'createdAt', 'updatedAt'
                        ]) &&
                        isValidUserPrivate(incoming());
@@ -254,7 +260,9 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'displayName', 'email', 'about',
-                         'avatarColor', 'photoUrl', 'updatedAt'
+                         'avatarColor', 'photoUrl', 'lastSeenVisibility',
+                         'readReceiptsEnabled', 'disappearingMessagesEnabled',
+                         'appLockEnabled', 'updatedAt'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);

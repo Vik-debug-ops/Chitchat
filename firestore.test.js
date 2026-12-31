@@ -76,6 +76,23 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
     })
   );
 
+  // Privacy preferences are owner-writable and validated.
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE).update({
+      lastSeenVisibility: "NOBODY",
+      readReceiptsEnabled: false,
+      disappearingMessagesEnabled: true,
+      appLockEnabled: false,
+      updatedAt: pastDate(400),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE).update({
+      lastSeenVisibility: "PUBLIC",
+      updatedAt: pastDate(300),
+    })
+  );
+
   // Another user CANNOT read or update Alice's private profile (email PII!)
   await assertFails(bobDb.collection("users").doc(ALICE).get());
   await assertFails(bobDb.collection("users").doc(ALICE).update({ about: "Hacked" }));
