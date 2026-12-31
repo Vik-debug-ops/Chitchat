@@ -5,7 +5,7 @@ import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "npm:jose@5"
 const FIREBASE_PROJECT_ID = "chitchat-4b3c4";
 const FIREBASE_AUDIENCE = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
 const jwks = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
+const cors = { "Access-Control-Allow-Origin": "https://vik-debug-ops.github.io", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin", "Content-Type": "application/json" };
 const reply = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers: cors });
 const randomHex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), b => b.toString(16).padStart(2, "0")).join("");
 async function hash(value: string) {
@@ -53,8 +53,13 @@ Deno.serve(async req => {
       if (found.error) throw found.error;
       if (!found.data || found.data.status !== "pending" || Date.parse(found.data.expires_at) <= Date.now()) return reply(410, { error: "QR expired or already used. Refresh the code." });
       const token = await customToken(uid);
-      const updated = await db.from("chitchat_web_login_sessions").update({ status: "approved", firebase_uid: uid, custom_token: token }).eq("session_id", sessionId).eq("status", "pending");
+      const updated = await db.from("chitchat_web_login_sessions")
+        .update({ status: "approved", firebase_uid: uid, custom_token: token })
+        .eq("session_id", sessionId)
+        .eq("status", "pending")
+        .select("session_id");
       if (updated.error) throw updated.error;
+      if (!updated.data?.length) return reply(410, { error: "QR expired or already used. Refresh the code." });
       return reply(200, { approved: true });
     }
     if (action === "poll-session") {
@@ -69,8 +74,13 @@ Deno.serve(async req => {
       }
       if (found.data.status !== "approved" || !found.data.custom_token) return reply(200, { status: "pending" });
       const token = found.data.custom_token;
-      const consumed = await db.from("chitchat_web_login_sessions").update({ status: "consumed", custom_token: null, consumed_at: new Date().toISOString() }).eq("session_id", sessionId).eq("status", "approved");
+      const consumed = await db.from("chitchat_web_login_sessions")
+        .update({ status: "consumed", custom_token: null, consumed_at: new Date().toISOString() })
+        .eq("session_id", sessionId)
+        .eq("status", "approved")
+        .select("session_id");
       if (consumed.error) throw consumed.error;
+      if (!consumed.data?.length) return reply(410, { error: "Login session has already been used. Create a new QR code." });
       return reply(200, { status: "approved", customToken: token });
     }
     return reply(400, { error: "Unknown action" });

@@ -26,7 +26,7 @@ The QR login Edge Function is already deployed in the ChitChat Supabase project.
 2. Go to **Project Settings → Edge Functions → Secrets** (the Secrets section may also appear under Edge Functions).
 3. Add a secret named exactly `FIREBASE_SERVICE_ACCOUNT_JSON`.
 4. Set its value to the complete JSON contents of the Firebase service-account key for project `chitchat-4b3c`. Keep the JSON intact, including the `private_key` newlines.
-5. Save the secret. Supabase makes updated secrets available to Edge Functions; if the current function instance does not pick it up, redeploy `chitchat-web-login`.
+5. Save the secret. Supabase makes new secrets available to Edge Functions immediately, so no redeployment is needed.
 
 Do not put this JSON in `web/app.js`, the Android app, or any public repository file. The Supabase function uses the project's built-in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment variables; do not add those to the browser.
 
