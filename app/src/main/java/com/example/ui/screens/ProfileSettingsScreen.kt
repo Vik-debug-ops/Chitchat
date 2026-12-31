@@ -384,7 +384,7 @@ fun ProfileSettingsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .clickable { showLinkedDevices = !showLinkedDevices }
-                    .padding(vertical = 8.dp),
+                    .height(60.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
