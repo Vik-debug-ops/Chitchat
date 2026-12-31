@@ -48,6 +48,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Info
@@ -100,6 +102,7 @@ fun ProfileSettingsScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var showQrScanner by remember { mutableStateOf(false) }
     var linkedDevices by remember { mutableStateOf<List<LinkedDevice>>(emptyList()) }
+    var showLinkedDevices by remember { mutableStateOf(false) }
     var deviceActionError by remember { mutableStateOf<String?>(null) }
     var devicePendingRevoke by remember { mutableStateOf<LinkedDevice?>(null) }
     var showRevokeAllConfirmation by remember { mutableStateOf(false) }
@@ -377,7 +380,11 @@ fun ProfileSettingsScreen(
 
             Spacer(Modifier.height(24.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showLinkedDevices = !showLinkedDevices }
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -399,7 +406,14 @@ fun ProfileSettingsScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = if (showLinkedDevices) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (showLinkedDevices) "Hide linked devices" else "Show linked devices",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+            if (showLinkedDevices) {
             Spacer(Modifier.height(10.dp))
             if (linkedDevices.isEmpty()) {
                 Surface(
@@ -504,6 +518,7 @@ fun ProfileSettingsScreen(
             }
             deviceActionError?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             }
 
             Spacer(Modifier.height(20.dp))
