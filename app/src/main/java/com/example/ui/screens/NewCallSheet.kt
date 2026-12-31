@@ -46,6 +46,7 @@ import com.example.ui.components.UserAvatar
 fun NewCallSheet(
     directory: List<PublicProfile>,
     currentUserId: String,
+    knownContactIds: Set<String> = emptySet(),
     onDismiss: () -> Unit,
     onCall: (PublicProfile, CallType) -> Unit
 ) {
@@ -108,7 +109,7 @@ fun NewCallSheet(
                                 colorHex = peer.avatarColor,
                                 photoUrl = peer.photoUrl,
                                 size = 48.dp,
-                                showOnlineDot = peer.online && peer.lastSeenVisibility == "EVERYONE"
+                                showOnlineDot = peer.online && (peer.lastSeenVisibility == "EVERYONE" || (peer.lastSeenVisibility == "CONTACTS" && peer.userId in knownContactIds))
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -119,7 +120,7 @@ fun NewCallSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    if (peer.online && peer.lastSeenVisibility == "EVERYONE") "Online" else peer.about,
+                                    if (peer.online && (peer.lastSeenVisibility == "EVERYONE" || (peer.lastSeenVisibility == "CONTACTS" && peer.userId in knownContactIds))) "Online" else peer.about,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

@@ -139,6 +139,7 @@ fun ChitChatApp(
     val myPrivateState by viewModel.myPrivateProfile.collectAsStateWithLifecycle()
     val directoryState by viewModel.directoryProfiles.collectAsStateWithLifecycle()
     val filteredChatsState by viewModel.filteredChatsState.collectAsStateWithLifecycle()
+    val allChatsState by viewModel.chatsState.collectAsStateWithLifecycle()
     val totalUnread by viewModel.totalUnreadCount.collectAsStateWithLifecycle()
     val selectedChat by viewModel.selectedChat.collectAsStateWithLifecycle()
     val activeMessagesState by viewModel.activeMessagesState.collectAsStateWithLifecycle()
@@ -155,6 +156,13 @@ fun ChitChatApp(
     val callEglContext by viewModel.callEglContext.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
     val directory = (directoryState as? UiState.Success)?.data ?: emptyList()
+    val knownContactIds = remember(allChatsState, uid) {
+        (allChatsState as? UiState.Success)?.data.orEmpty()
+            .filter { it.chatType == "DIRECT" }
+            .flatMap { it.memberUids }
+            .filter { it != uid }
+            .toSet()
+    }
 
     var currentTab by remember { mutableStateOf(MainTab.CHATS) }
     LaunchedEffect(incomingCallId) {
@@ -752,6 +760,7 @@ fun ChitChatApp(
         NewCallSheet(
             directory = directory,
             currentUserId = uid,
+            knownContactIds = knownContactIds,
             onDismiss = { showNewCallSheet = false },
             onCall = { peer, type ->
                 showNewCallSheet = false
@@ -764,6 +773,7 @@ fun ChitChatApp(
         NewChatSheet(
             directory = directory,
             currentUserId = uid,
+            knownContactIds = knownContactIds,
             isBusy = isBusy,
             onDismiss = { showNewChatSheet = false },
             onSelectPeer = { peer ->

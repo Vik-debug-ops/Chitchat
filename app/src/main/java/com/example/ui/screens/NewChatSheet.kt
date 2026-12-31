@@ -56,6 +56,7 @@ import com.example.ui.theme.ChitChatThemeExtras
 fun NewChatSheet(
     directory: List<PublicProfile>,
     currentUserId: String,
+    knownContactIds: Set<String> = emptySet(),
     isBusy: Boolean,
     onDismiss: () -> Unit,
     onSelectPeer: (PublicProfile) -> Unit,
@@ -208,7 +209,7 @@ fun NewChatSheet(
                                 colorHex = peer.avatarColor,
                                 photoUrl = peer.photoUrl,
                                 size = 46.dp,
-                                showOnlineDot = peer.online && peer.lastSeenVisibility == "EVERYONE"
+                                showOnlineDot = peer.online && (peer.lastSeenVisibility == "EVERYONE" || (peer.lastSeenVisibility == "CONTACTS" && peer.userId in knownContactIds))
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
