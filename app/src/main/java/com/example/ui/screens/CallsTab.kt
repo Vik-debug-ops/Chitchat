@@ -401,6 +401,7 @@ private fun CallLogRow(
 fun IncomingCallDialog(
     callerName: String,
     avatarColor: String,
+    callerPhotoUrl: String? = null,
     callType: CallType,
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
@@ -448,7 +449,7 @@ fun IncomingCallDialog(
                         modifier = Modifier.size(if (compactLayout) 124.dp else 156.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            UserAvatar(name = callerName, colorHex = avatarColor, size = if (compactLayout) 104.dp else 128.dp)
+                            UserAvatar(name = callerName, colorHex = avatarColor, photoUrl = callerPhotoUrl, size = if (compactLayout) 104.dp else 128.dp)
                         }
                     }
                     Spacer(Modifier.height(if (compactLayout) 14.dp else 24.dp))

@@ -778,6 +778,7 @@ fun ChitChatApp(
         IncomingCallDialog(
             callerName = directory.firstOrNull { it.userId == ringing.callerId }?.displayName ?: "ChitChat User",
             avatarColor = directory.firstOrNull { it.userId == ringing.callerId }?.avatarColor ?: "#008069",
+            callerPhotoUrl = directory.firstOrNull { it.userId == ringing.callerId }?.photoUrl,
             callType = CallType.safeValueOf(ringing.callType),
             onAnswer = { answerIncomingCall() },
             onDecline = { viewModel.rejectIncomingCall() },
