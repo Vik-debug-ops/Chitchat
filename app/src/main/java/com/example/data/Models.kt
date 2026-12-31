@@ -53,7 +53,7 @@ data class UserPrivate(
     val about: String = "Hey there! I am using ChitChat.",
     val avatarColor: String = "#008069",
     val photoUrl: String? = null,
-    val nameSetupComplete: Boolean = true,
+    val nameSetupComplete: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

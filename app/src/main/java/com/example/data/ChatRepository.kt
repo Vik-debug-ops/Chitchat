@@ -133,6 +133,17 @@ class ChatRepository(
 
             val existingPrivate = privateRef.get().await()
 
+            // Older accounts may predate the explicit onboarding flag. Treat them as
+            // incomplete so every account is asked to choose its ChitChat display name.
+            if (existingPrivate.exists() && !existingPrivate.contains("nameSetupComplete")) {
+                privateRef.update(
+                    mapOf(
+                        "nameSetupComplete" to false,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+
             val fallbackName = (
                 user.displayName?.trim()?.takeIf { it.isNotBlank() }
                     ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
