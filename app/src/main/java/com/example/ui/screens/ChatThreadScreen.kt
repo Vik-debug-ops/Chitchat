@@ -91,6 +91,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import android.os.Build
 import coil.ImageLoader
 import coil.decode.GifDecoder
@@ -1335,6 +1336,7 @@ private fun MessageBubble(
         }
     }
 
+    val replyThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
     val bubbleShape = RoundedCornerShape(
         topStart = if (isMine) 14.dp else 4.dp,
         topEnd = if (isMine) 4.dp else 14.dp,
@@ -1353,21 +1355,28 @@ private fun MessageBubble(
             modifier = Modifier
                 .widthIn(min = 84.dp, max = 300.dp)
                 .clip(bubbleShape)
-                .pointerInput(message.id) {
+                .pointerInput(message.id, replyThresholdPx) {
                     var dragDistance = 0f
+                    var replyTriggered = false
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, dragAmount ->
-                            if (dragAmount > 0f) {
+                            if (dragAmount > 0f && !replyTriggered) {
                                 dragDistance += dragAmount
-                                if (dragDistance >= 72f) {
+                                if (dragDistance >= replyThresholdPx) {
+                                    replyTriggered = true
                                     onSwipeReply()
-                                    dragDistance = 0f
                                 }
                                 change.consume()
                             }
                         },
-                        onDragEnd = { dragDistance = 0f },
-                        onDragCancel = { dragDistance = 0f }
+                        onDragEnd = {
+                            dragDistance = 0f
+                            replyTriggered = false
+                        },
+                        onDragCancel = {
+                            dragDistance = 0f
+                            replyTriggered = false
+                        }
                     )
                 }
                 .combinedClickable(
