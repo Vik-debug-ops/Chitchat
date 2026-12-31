@@ -352,7 +352,9 @@ private fun ChatListRow(
                     text = formatChatTimestamp(chat.lastMessageAt ?: chat.updatedAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (unread > 0) ext.unreadBadge else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.Normal
+                    fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(Modifier.height(4.dp))
