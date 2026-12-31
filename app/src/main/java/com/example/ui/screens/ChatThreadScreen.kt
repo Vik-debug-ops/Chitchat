@@ -125,6 +125,7 @@ import com.example.ui.components.MessageReadTicks
 import com.example.ui.components.UserAvatar
 import com.example.ui.components.formatDayHeader
 import com.example.ui.components.formatMessageTime
+import com.example.ui.components.formatChatTimestamp
 import com.example.ui.components.sameCalendarDay
 import com.example.ui.theme.ChitChatThemeExtras
 import com.google.firebase.auth.FirebaseAuth
