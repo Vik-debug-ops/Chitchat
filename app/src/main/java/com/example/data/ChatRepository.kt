@@ -879,9 +879,11 @@ class ChatRepository(
         }
         val senderReceiptPreferences = mutableMapOf<String, Boolean>()
         unreadMessages.map { it.senderId }.distinct().forEach { senderId ->
-            val senderProfile = db.collection("public_profiles").document(senderId).get().await()
+            val senderProfile = runCatching {
+                db.collection("public_profiles").document(senderId).get().await()
+            }.getOrNull()
             senderReceiptPreferences[senderId] =
-                senderProfile.getBoolean("readReceiptsEnabled") ?: true
+                senderProfile?.getBoolean("readReceiptsEnabled") ?: true
         }
         val receiptEnabledMessages = unreadMessages.filter {
             senderReceiptPreferences[it.senderId] != false
