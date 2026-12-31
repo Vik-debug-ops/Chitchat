@@ -127,7 +127,11 @@ fun ProfileSettingsScreen(
                             linkedAt = document.getTimestamp("linkedAt")?.toDate()?.let { date ->
                                 java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault())
                                     .format(date)
-                            } ?: "Recently linked"
+                            } ?: "Recently linked",
+                            lastActiveAt = document.getTimestamp("lastActiveAt")?.toDate()?.let { date ->
+                                java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault())
+                                    .format(date)
+                            } ?: "Activity not recorded"
                         )
                     }
                 }
@@ -515,6 +519,12 @@ fun ProfileSettingsScreen(
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     "Linked ${device.linkedAt}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "Last active ${device.lastActiveAt}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -939,5 +949,6 @@ private data class LinkedDevice(
     val id: String,
     val label: String,
     val browser: String,
-    val linkedAt: String
+    val linkedAt: String,
+    val lastActiveAt: String
 )

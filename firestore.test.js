@@ -103,6 +103,7 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
       discoverable: true,
       online: true,
       readReceiptsEnabled: false,
+      lastSeenVisibility: "CONTACTS",
       lastSeenAt: pastDate(1000),
       updatedAt: pastDate(1000),
     })

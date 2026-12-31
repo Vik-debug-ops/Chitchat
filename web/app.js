@@ -17,6 +17,7 @@ const db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
 let activeUser = null;
 let stopLinkedSession = null;
+let stopLinkedActivity = null;
 let activeChat = null;
 let stopChats = null;
 let stopMessages = null;
@@ -37,6 +38,8 @@ onAuthStateChanged(auth, (user) => {
   activeUser = user;
   stopLinkedSession?.();
   stopLinkedSession = null;
+  stopLinkedActivity?.();
+  stopLinkedActivity = null;
   $("login").classList.toggle("hidden", !!user);
   $("workspace").classList.toggle("hidden", !user);
   if (!user) {
@@ -62,6 +65,7 @@ onAuthStateChanged(auth, (user) => {
   }
   $("account-email").textContent = user.email || user.displayName || "Signed in";
   observeChats(user.uid);
+  stopLinkedActivity = trackLinkedActivity(linkedSessionId);
   stopLinkedSession = onSnapshot(doc(db, "web_pairing", linkedSessionId), snapshot => {
     if (!snapshot.exists() || snapshot.data()?.uid !== user.uid || snapshot.data()?.status !== "linked") {
       localStorage.removeItem("chitchat-linked-session-" + user.uid);
@@ -69,6 +73,24 @@ onAuthStateChanged(auth, (user) => {
     }
   }, showError);
 });
+
+function trackLinkedActivity(sessionId) {
+  const sessionRef = doc(db, "web_pairing", sessionId);
+  const touch = () => {
+    if (document.visibilityState !== "visible" || !auth.currentUser) return;
+    updateDoc(sessionRef, { lastActiveAt: serverTimestamp() })
+      .catch(error => console.warn("ChitChat Web activity update:", error));
+  };
+  touch();
+  const timer = setInterval(touch, 60_000);
+  document.addEventListener("visibilitychange", touch);
+  window.addEventListener("focus", touch);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", touch);
+    window.removeEventListener("focus", touch);
+  };
+}
 
 async function loginRequest(body) {
   const response = await fetch(WEB_LOGIN_ENDPOINT, {

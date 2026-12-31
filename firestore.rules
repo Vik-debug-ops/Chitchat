@@ -545,6 +545,18 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'status', 'revokedAt'
             ])
+          ) ||
+          (
+            existing().status == 'linked' &&
+            incoming().uid == existing().uid &&
+            incoming().status == existing().status &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().expiresAt == existing().expiresAt &&
+            incoming().browserLabel == existing().browserLabel &&
+            incoming().linkedAt == existing().linkedAt &&
+            incoming().deviceLabel == existing().deviceLabel &&
+            incoming().lastActiveAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastActiveAt'])
           )
         );
 
