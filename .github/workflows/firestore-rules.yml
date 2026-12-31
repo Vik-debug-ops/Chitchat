@@ -22,6 +22,8 @@ permissions:
 jobs:
   firestore-rules:
     runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,15 +45,15 @@ jobs:
         run: npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
 
       - name: Authenticate to Google Cloud
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          credentials_json: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON }}
 
       - name: Deploy Firestore rules
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' && github.event_name != 'pull_request' }}
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' && github.event_name != 'pull_request' }}
         run: npx --yes firebase-tools deploy --only firestore:rules --project chitchat-4b3c --non-interactive
 
       - name: Report skipped production deployment
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON == '' && github.event_name != 'pull_request' }}
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON == '' && github.event_name != 'pull_request' }}
         run: echo "::notice::Firestore rules tests passed. Add FIREBASE_SERVICE_ACCOUNT_JSON to repository Actions secrets to enable automatic production deployment."
