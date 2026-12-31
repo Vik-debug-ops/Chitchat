@@ -326,11 +326,11 @@ service cloud.firestore {
         incoming().userId == request.auth.uid &&
         incoming().keys().hasAll([
           'userId', 'displayName', 'about', 'avatarColor',
-          'discoverable', 'online', 'readReceiptsEnabled', 'lastSeenAt', 'updatedAt'
+          'discoverable', 'online', 'lastSeenAt', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
           'userId', 'displayName', 'about', 'avatarColor',
-          'photoUrl', 'discoverable', 'online',
+          'photoUrl', 'discoverable', 'online', 'readReceiptsEnabled',
           'lastSeenAt', 'updatedAt'
         ]) &&
         isValidPublicProfile(incoming());
@@ -341,7 +341,7 @@ service cloud.firestore {
         incoming().userId == existing().userId &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'about', 'avatarColor', 'photoUrl',
-          'discoverable', 'online', 'lastSeenAt', 'updatedAt'
+          'discoverable', 'online', 'readReceiptsEnabled', 'lastSeenAt', 'updatedAt'
         ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
