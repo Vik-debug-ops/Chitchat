@@ -338,6 +338,15 @@ private fun ChatListRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (isFavourite) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bookmark,
+                        contentDescription = "Favourite chat",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = formatChatTimestamp(chat.lastMessageAt ?: chat.updatedAt),
