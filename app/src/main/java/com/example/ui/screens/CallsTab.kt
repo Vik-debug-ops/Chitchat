@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -469,10 +470,16 @@ fun IncomingCallDialog(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = onMessage) {
+                        TextButton(
+                            onClick = onMessage,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Message instead", color = MaterialTheme.colorScheme.onPrimary)
                         }
-                        TextButton(onClick = onRemind) {
+                        TextButton(
+                            onClick = onRemind,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Remind me in 5 min", color = MaterialTheme.colorScheme.onPrimary)
                         }
                     }
