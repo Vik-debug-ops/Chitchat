@@ -116,7 +116,7 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
 
   // Existing message payloads may optionally carry a server-validated expiry timestamp.
   const chatRef = aliceDb.collection("chats").doc(CHAT_AB);
-  const now = pastDate(1000);
+  const expiryChatTimestamp = pastDate(1000);
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection("chats").doc(CHAT_AB).set({
       memberUids: [ALICE, BOB],
@@ -127,10 +127,10 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
       lastMessageText: "",
       lastMessageSenderId: "",
       lastMessageType: "TEXT",
-      lastMessageAt: now,
+      lastMessageAt: expiryChatTimestamp,
       unreadCounts: { [ALICE]: 0, [BOB]: 0 },
-      createdAt: now,
-      updatedAt: now,
+      createdAt: expiryChatTimestamp,
+      updatedAt: expiryChatTimestamp,
     });
   });
   await assertSucceeds(
@@ -144,9 +144,9 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
       readBy: [ALICE],
       edited: false,
       deleted: false,
-      expiresAt: new Date(Date.now() + 86400000),
-      createdAt: now,
-      updatedAt: now,
+      expiresAt: new Date(Date.expiryChatTimestamp() + 86400000),
+      createdAt: expiryChatTimestamp,
+      updatedAt: expiryChatTimestamp,
     })
   );
 
