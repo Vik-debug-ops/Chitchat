@@ -249,10 +249,20 @@ class ChatRepository(
                 .whereEqualTo("discoverable", true)
                 .snapshots()
                 .map { snap ->
-                    snap.toObjects(
-                        PublicProfile::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedBy { it.displayName.lowercase() }
+                    snap.documents.mapNotNull { document ->
+                        val profile = document.toObject(
+                            PublicProfile::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        ) ?: return@mapNotNull null
+                        val presence = runCatching {
+                            db.collection("user_presence").document(profile.userId).get().await()
+                        }.getOrNull()
+                        profile.copy(
+                            online = presence?.getBoolean("online") ?: false,
+                            lastSeenVisibility = presence?.getString("lastSeenVisibility") ?: "NOBODY",
+                            lastSeenAt = presence?.getTimestamp("lastSeenAt")
+                        )
+                    }.sortedBy { it.displayName.lowercase() }
                 }
                 .catch { error ->
                     logIfActiveUser(error, OperationType.LIST, path, uid)

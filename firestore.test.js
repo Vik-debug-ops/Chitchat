@@ -743,6 +743,50 @@ test("Chat members can clean up expired messages but cannot delete unexpired mes
   await assertFails(bobMessages.doc("not_expired").delete());
 });
 
+test("Presence visibility follows Everyone, Contacts, and Nobody settings", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const carolDb = testEnv.authenticatedContext(CAROL).firestore();
+  const now = pastDate(1000);
+
+  await assertSucceeds(aliceDb.collection("user_presence").doc(ALICE).set({
+    userId: ALICE,
+    online: true,
+    lastSeenVisibility: "CONTACTS",
+    lastSeenAt: now,
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(carolDb.collection("user_presence").doc(ALICE).get());
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("chats").doc(CHAT_AB).set({
+      memberUids: [ALICE, BOB],
+      memberNames: { [ALICE]: "Alice", [BOB]: "Bob" },
+      memberColors: { [ALICE]: "#008069", [BOB]: "#008069" },
+      chatType: "DIRECT",
+      createdBy: ALICE,
+      lastMessageText: "",
+      lastMessageSenderId: "",
+      lastMessageType: "TEXT",
+      lastMessageAt: now,
+      unreadCounts: { [ALICE]: 0, [BOB]: 0 },
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+  await assertSucceeds(bobDb.collection("user_presence").doc(ALICE).get());
+  await assertSucceeds(aliceDb.collection("user_presence").doc(ALICE).update({
+    lastSeenVisibility: "NOBODY",
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(bobDb.collection("user_presence").doc(ALICE).get());
+  await assertSucceeds(aliceDb.collection("user_presence").doc(ALICE).update({
+    lastSeenVisibility: "EVERYONE",
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(carolDb.collection("user_presence").doc(ALICE).get());
+});
+
 test("Read-receipt preferences are visible only to direct chat peers", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
   const bobDb = testEnv.authenticatedContext(BOB).firestore();

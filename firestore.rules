@@ -380,7 +380,20 @@ service cloud.firestore {
 
     // Presence is private to its owner; no broad directory reads.
     match /user_presence/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
+      allow get: if isValidId(userId) &&
+        (
+          isOwner(userId) ||
+          (
+            isSignedIn() &&
+            (
+              existing().lastSeenVisibility == 'EVERYONE' ||
+              (
+                existing().lastSeenVisibility == 'CONTACTS' &&
+                isDirectContact(userId)
+              )
+            )
+          )
+        );
       allow list: if false;
       allow create, update: if isOwner(userId) && isValidId(userId) &&
         incoming().userId == request.auth.uid &&
