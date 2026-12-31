@@ -367,6 +367,8 @@ private fun CallLogRow(
                 Text(
                     text = buildString {
                         append(formatChatTimestamp(log.createdAt))
+                        append(" • ")
+                        append(if (callType == CallType.VIDEO) "Video call" else "Voice call")
                         if (log.durationSeconds > 0) {
                             append(" • ")
                             append(formatDuration(log.durationSeconds.toInt()))
