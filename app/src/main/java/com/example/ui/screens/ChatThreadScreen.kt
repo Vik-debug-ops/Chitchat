@@ -906,134 +906,185 @@ fun ChatThreadScreen(
             mutableStateOf(chat.groupTitle.orEmpty())
         }
         val isGroupAdmin = chat.createdBy == currentUserId
+        BackHandler { showGroupInfo = false }
 
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showGroupInfo = false },
-            title = { Text("Group info") },
-            text = {
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                 ) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 18.dp, horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            UserAvatar(
-                                name = chat.titleFor(currentUserId),
-                                colorHex = chat.avatarColorFor(currentUserId),
-                                photoUrl = chat.avatarPhotoFor(currentUserId),
-                                size = 76.dp
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                chat.titleFor(currentUserId),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                "${chat.memberUids.size} participants",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    if (isGroupAdmin) {
-                        OutlinedTextField(
-                            value = editedGroupTitle,
-                            onValueChange = { if (it.length <= 80) editedGroupTitle = it },
-                            label = { Text("Group name") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(16.dp))
-                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Members", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.weight(1f))
-                        Text(chat.memberUids.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (isGroupAdmin && chat.memberUids.size < 20) {
-                            TextButton(onClick = {
-                                selectedNewMemberIds = emptySet()
-                                showAddMembersDialog = true
-                            }) { Text("Add") }
-                        }
-                    }
-                    chat.memberUids.forEach { memberId ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            UserAvatar(
-                                name = chat.memberNames[memberId] ?: "ChitChat member",
-                                colorHex = chat.memberColors[memberId] ?: "#008069",
-                                photoUrl = chat.memberPhotos[memberId],
-                                size = 40.dp
+                        IconButton(onClick = { showGroupInfo = false }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back"
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    chat.memberNames[memberId] ?: "ChitChat member",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
+                        }
+                        Text(
+                            "Group info",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 28.dp, horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                UserAvatar(
+                                    name = chat.titleFor(currentUserId),
+                                    colorHex = chat.avatarColorFor(currentUserId),
+                                    photoUrl = chat.avatarPhotoFor(currentUserId),
+                                    size = 104.dp
                                 )
+                                Spacer(Modifier.height(14.dp))
                                 Text(
-                                    if (memberId == chat.createdBy) "Group admin" else "Member",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    chat.titleFor(currentUserId),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    "${chat.memberUids.size} participants",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )
                             }
-                            if (isGroupAdmin && memberId != currentUserId) {
-                                TextButton(onClick = { memberPendingRemoval = memberId }) {
-                                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        if (isGroupAdmin) {
+                            OutlinedTextField(
+                                value = editedGroupTitle,
+                                onValueChange = { if (it.length <= 80) editedGroupTitle = it },
+                                label = { Text("Group name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(24.dp))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Members",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                chat.memberUids.size.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (isGroupAdmin && chat.memberUids.size < 20) {
+                                TextButton(onClick = {
+                                    selectedNewMemberIds = emptySet()
+                                    showAddMembersDialog = true
+                                }) { Text("Add members") }
+                            }
+                        }
+                        chat.memberUids.forEach { memberId ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                UserAvatar(
+                                    name = chat.memberNames[memberId] ?: "ChitChat member",
+                                    colorHex = chat.memberColors[memberId] ?: "#008069",
+                                    photoUrl = chat.memberPhotos[memberId],
+                                    size = 48.dp
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        chat.memberNames[memberId] ?: "ChitChat member",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        if (memberId == chat.createdBy) "Group admin" else "Member",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (isGroupAdmin && memberId != currentUserId) {
+                                    TextButton(onClick = { memberPendingRemoval = memberId }) {
+                                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    if (isGroupAdmin) {
+                        Surface(shadowElevation = 4.dp, color = MaterialTheme.colorScheme.surface) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = { showGroupInfo = false }) {
+                                    Text("Cancel")
+                                }
+                                androidx.compose.material3.Button(
+                                    onClick = {
+                                        val cleanedTitle = editedGroupTitle.trim()
+                                        if (cleanedTitle.isNotEmpty() && cleanedTitle != chat.groupTitle.orEmpty()) {
+                                            onRenameGroup(cleanedTitle)
+                                        }
+                                        showGroupInfo = false
+                                    },
+                                    enabled = editedGroupTitle.isNotBlank() &&
+                                        editedGroupTitle.trim() != chat.groupTitle.orEmpty()
+                                ) {
+                                    Text("Save changes")
                                 }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
                     }
                 }
-            },
-            confirmButton = {
-                if (isGroupAdmin) {
-                    TextButton(
-                        onClick = {
-                            val cleanedTitle = editedGroupTitle.trim()
-                            if (cleanedTitle.isNotEmpty() && cleanedTitle != chat.groupTitle.orEmpty()) {
-                                onRenameGroup(cleanedTitle)
-                            }
-                            showGroupInfo = false
-                        },
-                        enabled = editedGroupTitle.isNotBlank() &&
-                            editedGroupTitle.trim() != chat.groupTitle.orEmpty()
-                    ) { Text("Save name") }
-                } else {
-                    TextButton(onClick = { showGroupInfo = false }) { Text("Close") }
-                }
-            },
-            dismissButton = {
-                if (isGroupAdmin) {
-                    TextButton(onClick = { showGroupInfo = false }) { Text("Cancel") }
-                }
             }
-        )
+        }
     }
 
     if (showAddMembersDialog) {
