@@ -40,7 +40,7 @@ jobs:
           credentials_json: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON }}
       - name: Deploy Firebase Functions
         if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' && github.event_name != 'pull_request' }}
-        run: npx --yes firebase-tools deploy --only functions --project chitchat-4b3c --non-interactive
+        run: npx --yes firebase-tools deploy --only functions --project chitchat-4b3c4 --non-interactive
       - name: Report skipped production deployment
         if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON == '' && github.event_name != 'pull_request' }}
         run: echo "::notice::Function checks passed. Add FIREBASE_SERVICE_ACCOUNT_JSON to repository Actions secrets to enable automatic production deployment."

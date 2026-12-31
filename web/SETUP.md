@@ -13,7 +13,7 @@ The connected GitHub access cannot change the repository's Pages administration 
 
 ## 2. Authorize the web domain in Firebase
 
-1. Open Firebase Console for project **chitchat-4b3c**.
+1. Open Firebase Console for project **chitchat-4b3c4**.
 2. Go to **Authentication → Settings → Authorized domains**.
 3. Add `vik-debug-ops.github.io`.
 4. Under **Authentication → Sign-in method**, confirm Google sign-in is enabled.
@@ -25,7 +25,7 @@ The QR login Edge Function is already deployed in the ChitChat Supabase project.
 1. Open the [ChitChat Supabase project](https://supabase.com/dashboard/project/ndwmkmyhlozirclcuule).
 2. Go to **Project Settings → Edge Functions → Secrets** (the Secrets section may also appear under Edge Functions).
 3. Add a secret named exactly `FIREBASE_SERVICE_ACCOUNT_JSON`.
-4. Set its value to the complete JSON contents of the Firebase service-account key for project `chitchat-4b3c`. Keep the JSON intact, including the `private_key` newlines.
+4. Set its value to the complete JSON contents of the Firebase service-account key for project `chitchat-4b3c4`. Keep the JSON intact, including the `private_key` newlines.
 5. Save the secret. Supabase makes new secrets available to Edge Functions immediately, so no redeployment is needed.
 
 Do not put this JSON in `web/app.js`, the Android app, or any public repository file. The Supabase function uses the project's built-in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment variables; do not add those to the browser.
@@ -34,7 +34,7 @@ Do not put this JSON in `web/app.js`, the Android app, or any public repository 
 
 The repository now has deploy steps for Firebase Cloud Functions and Firestore rules. To enable them:
 
-1. In Firebase Console, create or use a service account for project `chitchat-4b3c` with the required Firebase deployment permissions.
+1. In Firebase Console, create or use a service account for project `chitchat-4b3c4` with the required Firebase deployment permissions.
 2. In GitHub, open **Vik-debug-ops/Chitchat → Settings → Secrets and variables → Actions**.
 3. Add a repository secret named exactly `FIREBASE_SERVICE_ACCOUNT_JSON` and paste the complete service-account JSON.
 4. The Functions and Firestore Rules workflows will run tests first, then deploy on pushes to `main`.

@@ -52,7 +52,7 @@ jobs:
 
       - name: Deploy Firestore rules
         if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON != '' && github.event_name != 'pull_request' }}
-        run: npx --yes firebase-tools deploy --only firestore:rules --project chitchat-4b3c --non-interactive
+        run: npx --yes firebase-tools deploy --only firestore:rules --project chitchat-4b3c4 --non-interactive
 
       - name: Report skipped production deployment
         if: ${{ env.FIREBASE_SERVICE_ACCOUNT_JSON == '' && github.event_name != 'pull_request' }}
