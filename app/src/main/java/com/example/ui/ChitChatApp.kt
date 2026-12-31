@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -483,34 +484,50 @@ fun ChitChatApp(
                             }
                         },
                         floatingActionButton = {
-                            if (currentTab != MainTab.PROFILE) FloatingActionButton(
-                                onClick = {
-                                    when (currentTab) {
-                                        MainTab.CHATS -> showNewChatSheet = true
-                                        MainTab.UPDATES -> showCreateStatusSheet = true
-                                        MainTab.CALLS -> showNewCallSheet = true
-                                        MainTab.PROFILE -> Unit
-                                    }
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.testTag("primary_fab")
-                            ) {
-                                Icon(
-                                    imageVector = when (currentTab) {
-                                        MainTab.CHATS -> Icons.Rounded.AddComment
-                                        MainTab.UPDATES -> Icons.Rounded.Edit
-                                        MainTab.CALLS -> Icons.Rounded.AddIcCall
-                                        MainTab.PROFILE -> Icons.Rounded.Person
+                            if (currentTab == MainTab.CALLS) {
+                                ExtendedFloatingActionButton(
+                                    onClick = { showNewCallSheet = true },
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AddIcCall,
+                                            contentDescription = null
+                                        )
                                     },
-                                    contentDescription = when (currentTab) {
-                                        MainTab.CHATS -> "New chat"
-                                        MainTab.UPDATES -> "Post status"
-                                        MainTab.CALLS -> "New call"
-                                        MainTab.PROFILE -> "Profile"
-                                    }
+                                    text = { Text("New call") },
+                                    shape = RoundedCornerShape(24.dp),
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.height(48.dp).testTag("primary_fab")
                                 )
+                            } else if (currentTab != MainTab.PROFILE) {
+                                FloatingActionButton(
+                                    onClick = {
+                                        when (currentTab) {
+                                            MainTab.CHATS -> showNewChatSheet = true
+                                            MainTab.UPDATES -> showCreateStatusSheet = true
+                                            MainTab.CALLS, MainTab.PROFILE -> Unit
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.testTag("primary_fab")
+                                ) {
+                                    Icon(
+                                        imageVector = when (currentTab) {
+                                            MainTab.CHATS -> Icons.Rounded.AddComment
+                                            MainTab.UPDATES -> Icons.Rounded.Edit
+                                            MainTab.CALLS -> Icons.Rounded.AddIcCall
+                                            MainTab.PROFILE -> Icons.Rounded.Person
+                                        },
+                                        contentDescription = when (currentTab) {
+                                            MainTab.CHATS -> "New chat"
+                                            MainTab.UPDATES -> "Post status"
+                                            MainTab.CALLS -> "New call"
+                                            MainTab.PROFILE -> "Profile"
+                                        }
+                                    )
+                                }
                             }
                         },
                         modifier = if (isExpanded && currentTab != MainTab.PROFILE) Modifier.width(380.dp) else Modifier.fillMaxSize()
