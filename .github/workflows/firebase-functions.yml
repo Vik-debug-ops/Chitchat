@@ -1,4 +1,4 @@
-name: Firebase Functions Checks
+name: Firebase Functions Checks and Deploy
 
 on:
   push:
@@ -14,6 +14,9 @@ on:
       - ".github/workflows/firebase-functions.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   functions:
     runs-on: ubuntu-latest
@@ -28,3 +31,14 @@ jobs:
       - name: Validate function syntax
         working-directory: functions
         run: npm run lint
+      - name: Authenticate to Google Cloud
+        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+      - name: Deploy Firebase Functions
+        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' && github.event_name != 'pull_request' }}
+        run: npx --yes firebase-tools deploy --only functions --project chitchat-4b3c --non-interactive
+      - name: Report skipped production deployment
+        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON == '' && github.event_name != 'pull_request' }}
+        run: echo "::notice::Function checks passed. Add FIREBASE_SERVICE_ACCOUNT_JSON to repository Actions secrets to enable automatic production deployment."
