@@ -74,6 +74,7 @@ data class PublicProfile(
     val discoverable: Boolean = true,
     val online: Boolean = false,
     val readReceiptsEnabled: Boolean = true,
+    val lastSeenVisibility: String = "CONTACTS",
     @ServerTimestamp val lastSeenAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

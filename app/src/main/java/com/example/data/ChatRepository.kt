@@ -182,6 +182,7 @@ class ChatRepository(
                     "avatarColor" to defaultColor,
                     "discoverable" to true,
                     "online" to true,
+                    "lastSeenVisibility" to "CONTACTS",
                     "lastSeenAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )

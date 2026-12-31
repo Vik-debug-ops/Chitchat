@@ -90,6 +90,7 @@ service cloud.firestore {
              data.discoverable is bool &&
              data.online is bool &&
              (!('readReceiptsEnabled' in data) || data.readReceiptsEnabled is bool) &&
+             (!('lastSeenVisibility' in data) || data.lastSeenVisibility in ['EVERYONE', 'CONTACTS', 'NOBODY']) &&
              isRecentTimestamp(data.lastSeenAt) &&
              isRecentTimestamp(data.updatedAt);
     }
@@ -331,7 +332,7 @@ service cloud.firestore {
         incoming().keys().hasOnly([
           'userId', 'displayName', 'about', 'avatarColor',
           'photoUrl', 'discoverable', 'online', 'readReceiptsEnabled',
-          'lastSeenAt', 'updatedAt'
+          'lastSeenVisibility', 'lastSeenAt', 'updatedAt'
         ]) &&
         isValidPublicProfile(incoming());
 
@@ -341,7 +342,7 @@ service cloud.firestore {
         incoming().userId == existing().userId &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'about', 'avatarColor', 'photoUrl',
-          'discoverable', 'online', 'readReceiptsEnabled', 'lastSeenAt', 'updatedAt'
+          'discoverable', 'online', 'readReceiptsEnabled', 'lastSeenVisibility', 'lastSeenAt', 'updatedAt'
         ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);

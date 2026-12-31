@@ -108,7 +108,7 @@ fun NewCallSheet(
                                 colorHex = peer.avatarColor,
                                 photoUrl = peer.photoUrl,
                                 size = 48.dp,
-                                showOnlineDot = peer.online
+                                showOnlineDot = peer.online && peer.lastSeenVisibility == "EVERYONE"
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -119,7 +119,7 @@ fun NewCallSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    if (peer.online) "Online" else peer.about,
+                                    if (peer.online && peer.lastSeenVisibility == "EVERYONE") "Online" else peer.about,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

@@ -184,11 +184,11 @@ fun ProfileSettingsScreen(
             .addOnFailureListener {
                 deviceActionError = "Could not save privacy preference. Try again."
             }
-        if (field == "readReceiptsEnabled") {
+        if (field == "readReceiptsEnabled" || field == "lastSeenVisibility") {
             firestore.collection("public_profiles").document(userId)
                 .update(field, value)
                 .addOnFailureListener {
-                    deviceActionError = "Could not sync read receipt preference. Try again."
+                    deviceActionError = "Could not sync privacy preference. Try again."
                 }
         }
     }

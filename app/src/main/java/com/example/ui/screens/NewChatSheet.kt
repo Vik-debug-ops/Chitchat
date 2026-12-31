@@ -208,7 +208,7 @@ fun NewChatSheet(
                                 colorHex = peer.avatarColor,
                                 photoUrl = peer.photoUrl,
                                 size = 46.dp,
-                                showOnlineDot = peer.online
+                                showOnlineDot = peer.online && peer.lastSeenVisibility == "EVERYONE"
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
