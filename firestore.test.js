@@ -144,7 +144,7 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
       readBy: [ALICE],
       edited: false,
       deleted: false,
-      expiresAt: new Date(Date.expiryChatTimestamp() + 86400000),
+      expiresAt: new Date(Date.now() + 86400000),
       createdAt: expiryChatTimestamp,
       updatedAt: expiryChatTimestamp,
     })
