@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.chitchat-web-login]
 verify_jwt = false
+
+[functions.chitchat-call-push]
+verify_jwt = false
