@@ -241,27 +241,50 @@ fun ProfileSettingsScreen(
                     ) { Text("Scan QR code") }
                 }
             }
-            UserAvatar(
-                name = displayName.ifBlank { fallbackName },
-                colorHex = selectedColor,
-                photoUrl = selectedPhotoUri?.toString() ?: profile?.photoUrl ?: fallbackPhoto,
-                size = 104.dp
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { profilePhotoPicker.launch("image/*") },
-                enabled = !isBusy,
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.height(42.dp)
+                color = MaterialTheme.colorScheme.surfaceContainer
             ) {
-                Text(if (isBusy) "Uploading photo..." else "Change profile photo")
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "Your profile",
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    UserAvatar(
+                        name = displayName.ifBlank { fallbackName },
+                        colorHex = selectedColor,
+                        photoUrl = selectedPhotoUri?.toString() ?: profile?.photoUrl ?: fallbackPhoto,
+                        size = 104.dp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        displayName.ifBlank { fallbackName },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { profilePhotoPicker.launch("image/*") },
+                        enabled = !isBusy,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Text(if (isBusy) "Uploading photo..." else "Change profile photo")
+                    }
+                    Text(
+                        "JPG, PNG or WEBP • up to 5 MB",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            Text(
-                "JPG, PNG or WEBP • up to 5 MB",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(18.dp))
             Spacer(Modifier.height(24.dp))
 
             Text(
