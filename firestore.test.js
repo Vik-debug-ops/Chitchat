@@ -201,13 +201,13 @@ test("Directory profiles are public-safe while legacy public profiles are owner-
     about: "Available",
     avatarColor: "#008069",
     discoverable: true,
-    updatedAt: now,
+    updatedAt: serverTimestamp(),
   }));
   await assertSucceeds(
     bobDb.collection("directory_profiles").where("discoverable", "==", true).get()
   );
   await assertFails(
-    bobDb.collection("directory_profiles").doc(ALICE).update({ online: true, updatedAt: now })
+    bobDb.collection("directory_profiles").doc(ALICE).update({ online: true, updatedAt: serverTimestamp() })
   );
 
   await assertSucceeds(aliceDb.collection("public_profiles").doc(ALICE).set({
@@ -752,7 +752,7 @@ test("Read-receipt preferences are visible only to direct chat peers", async () 
   await assertSucceeds(aliceDb.collection("user_receipt_preferences").doc(ALICE).set({
     userId: ALICE,
     readReceiptsEnabled: false,
-    updatedAt: now,
+    updatedAt: serverTimestamp(),
   }));
   await assertFails(carolDb.collection("user_receipt_preferences").doc(ALICE).get());
 

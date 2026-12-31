@@ -211,7 +211,6 @@ class ChatRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
-       }
 
             Result.success(Unit)
         } catch (e: CancellationException) {
