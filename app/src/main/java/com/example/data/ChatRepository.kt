@@ -125,7 +125,9 @@ class ChatRepository(
     suspend fun ensureUserProfile(user: FirebaseUser): Result<Unit> {
         val uid = user.uid
         val privateRef = db.collection("users").document(uid)
-        val publicRef = db.collection("public_profiles").document(uid)
+        val directoryRef = db.collection("directory_profiles").document(uid)
+        val presenceRef = db.collection("user_presence").document(uid)
+        val receiptRef = db.collection("user_receipt_preferences").document(uid)
 
         return try {
             val currentUid = requireUserId()
@@ -174,32 +176,42 @@ class ChatRepository(
 
                 privateRef.set(privatePayload).await()
 
-                val publicPayload = mutableMapOf<String, Any>(
+            }
+
+            val currentPrivate = privateRef.get().await()
+            val profileName = currentPrivate.getString("displayName") ?: fallbackName
+            val profileAbout = currentPrivate.getString("about") ?: "Hey there! I am using ChitChat."
+            val profileColor = currentPrivate.getString("avatarColor") ?: defaultColor
+            val profilePhoto = currentPrivate.getString("photoUrl") ?: fallbackPhoto
+            val directoryPayload = mutableMapOf<String, Any>(
+                "userId" to uid,
+                "displayName" to profileName,
+                "about" to profileAbout,
+                "avatarColor" to profileColor,
+                "discoverable" to true,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            profilePhoto?.let { directoryPayload["photoUrl"] = it }
+            directoryRef.set(directoryPayload).await()
+
+            val visibility = currentPrivate.getString("lastSeenVisibility") ?: "CONTACTS"
+            presenceRef.set(
+                mapOf(
                     "userId" to uid,
-                    "displayName" to fallbackName,
-                    "about" to "Hey there! I am using ChitChat.",
-                    "avatarColor" to defaultColor,
-                    "discoverable" to true,
                     "online" to true,
-                    "lastSeenVisibility" to "CONTACTS",
+                    "lastSeenVisibility" to visibility,
                     "lastSeenAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-
-                fallbackPhoto?.let {
-                    publicPayload["photoUrl"] = it
-                }
-
-                publicRef.set(publicPayload).await()
-            } else {
-                publicRef.update(
-                    mapOf(
-                        "online" to true,
-                        "lastSeenAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            }
+            ).await()
+            receiptRef.set(
+                mapOf(
+                    "userId" to uid,
+                    "readReceiptsEnabled" to (currentPrivate.getBoolean("readReceiptsEnabled") ?: true),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+       }
 
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -231,7 +243,7 @@ class ChatRepository(
     }
 
     fun observeDirectoryProfiles(uid: String): Flow<List<PublicProfile>> = flow {
-        val path = "public_profiles"
+        val path = "directory_profiles"
 
         emitAll(
             db.collection(path)
@@ -286,12 +298,13 @@ class ChatRepository(
             )
 
             batch.update(
-                db.collection("public_profiles").document(uid),
+                db.collection("directory_profiles").document(uid),
                 mapOf(
+                    "userId" to uid,
                     "displayName" to safeName,
                     "about" to safeAbout,
                     "avatarColor" to avatarColor,
-                    "lastSeenAt" to FieldValue.serverTimestamp(),
+                    "discoverable" to true,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -319,7 +332,7 @@ class ChatRepository(
                 mapOf("photoUrl" to photoUrl, "updatedAt" to FieldValue.serverTimestamp())
             )
             batch.update(
-                db.collection("public_profiles").document(user.uid),
+                db.collection("directory_profiles").document(user.uid),
                 mapOf("photoUrl" to photoUrl, "updatedAt" to FieldValue.serverTimestamp())
             )
             batch.commit().await()
@@ -909,7 +922,7 @@ class ChatRepository(
         val senderReceiptPreferences = mutableMapOf<String, Boolean>()
         unreadMessages.map { it.senderId }.distinct().forEach { senderId ->
             val senderProfile = runCatching {
-                db.collection("public_profiles").document(senderId).get().await()
+                db.collection("user_receipt_preferences").document(senderId).get().await()
             }.getOrNull()
             senderReceiptPreferences[senderId] =
                 senderProfile?.getBoolean("readReceiptsEnabled") ?: true

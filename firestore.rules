@@ -18,6 +18,16 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isDirectContact(userId) {
+      let chatId = request.auth.uid < userId
+        ? request.auth.uid + '_' + userId
+        : userId + '_' + request.auth.uid;
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/chats/$(chatId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids &&
+        userId in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids;
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -318,35 +328,81 @@ service cloud.firestore {
       }
     }
 
-    // 2. Public profiles
+    // Legacy public_profiles may contain historical presence/privacy fields.
+    // Keep them owner-only. Safe directory data lives in directory_profiles.
     match /public_profiles/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'about', 'avatarColor', 'photoUrl',
+          'discoverable', 'online', 'readReceiptsEnabled',
+          'lastSeenVisibility', 'lastSeenAt', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
 
-      allow get: if isSignedIn() && isValidId(userId);
+    // Public directory contains profile fields only, never presence or privacy settings.
+    match /directory_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+        (isOwner(userId) || resource.data.discoverable == true);
       allow list: if isSignedIn() && resource.data.discoverable == true;
-
-      allow create: if isOwner(userId) &&
-        isValidId(userId) &&
+      allow create: if isOwner(userId) && isValidId(userId) &&
         incoming().userId == request.auth.uid &&
         incoming().keys().hasAll([
-          'userId', 'displayName', 'about', 'avatarColor',
-          'discoverable', 'online', 'lastSeenAt', 'updatedAt'
+          'userId', 'displayName', 'about', 'avatarColor', 'discoverable', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
-          'userId', 'displayName', 'about', 'avatarColor',
-          'photoUrl', 'discoverable', 'online', 'readReceiptsEnabled',
-          'lastSeenVisibility', 'lastSeenAt', 'updatedAt'
+          'userId', 'displayName', 'about', 'avatarColor', 'photoUrl', 'discoverable', 'updatedAt'
         ]) &&
-        isValidPublicProfile(incoming());
-
-      allow update: if isOwner(userId) &&
-        isValidId(userId) &&
-        isValidPublicProfile(incoming()) &&
+        incoming().displayName is string && incoming().displayName.size() >= 1 &&
+        incoming().displayName.size() <= 80 &&
+        incoming().about is string && incoming().about.size() <= 200 &&
+        isValidColorHex(incoming().avatarColor) &&
+        isValidOptionalString(incoming(), 'photoUrl', 500) &&
+        incoming().discoverable is bool &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) &&
         incoming().userId == existing().userId &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'about', 'avatarColor', 'photoUrl',
-          'discoverable', 'online', 'readReceiptsEnabled', 'lastSeenVisibility', 'lastSeenAt', 'updatedAt'
-        ]);
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'about', 'avatarColor', 'photoUrl', 'discoverable', 'updatedAt'
+        ]) &&
+        incoming().displayName is string && incoming().displayName.size() >= 1 &&
+        incoming().displayName.size() <= 80 &&
+        incoming().about is string && incoming().about.size() <= 200 &&
+        isValidColorHex(incoming().avatarColor) &&
+        isValidOptionalString(incoming(), 'photoUrl', 500) &&
+        incoming().discoverable is bool &&
+        incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
 
+    // Presence is private to its owner; no broad directory reads.
+    match /user_presence/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'online', 'lastSeenVisibility', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'online', 'lastSeenVisibility', 'lastSeenAt', 'updatedAt']) &&
+        incoming().online is bool &&
+        incoming().lastSeenVisibility in ['EVERYONE', 'CONTACTS', 'NOBODY'] &&
+        incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Read-receipt preference is shared only with a direct chat peer.
+    match /user_receipt_preferences/{userId} {
+      allow get: if isValidId(userId) &&
+        (isOwner(userId) || isDirectContact(userId));
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'readReceiptsEnabled', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'readReceiptsEnabled', 'updatedAt']) &&
+        incoming().readReceiptsEnabled is bool &&
+        incoming().updatedAt == request.time;
       allow delete: if isOwner(userId) && isValidId(userId);
     }
 

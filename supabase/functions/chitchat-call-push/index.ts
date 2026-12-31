@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
 
     const [tokensDoc, callerProfile] = await Promise.all([
       firestoreGet(`users/${encodeURIComponent(calleeId)}/fcmTokens?pageSize=500`, accessToken),
-      firestoreGet(`public_profiles/${encodeURIComponent(callerId)}`, accessToken),
+      firestoreGet(`directory_profiles/${encodeURIComponent(callerId)}`, accessToken),
     ]);
     const tokenDocs = Array.isArray(tokensDoc?.documents) ? tokensDoc.documents : [];
     const tokens = [...new Set(tokenDocs.map((doc: any) => stringField(doc, "token")).filter((v: string) => v.length > 0))];

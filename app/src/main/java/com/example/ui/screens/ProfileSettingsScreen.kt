@@ -188,11 +188,29 @@ fun ProfileSettingsScreen(
             .addOnFailureListener {
                 deviceActionError = "Could not save privacy preference. Try again."
             }
-        if (field == "readReceiptsEnabled" || field == "lastSeenVisibility") {
-            firestore.collection("public_profiles").document(userId)
-                .update(field, value)
+        if (field == "readReceiptsEnabled") {
+            firestore.collection("user_receipt_preferences").document(userId)
+                .set(
+                    mapOf(
+                        "userId" to userId,
+                        "readReceiptsEnabled" to value,
+                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                    )
+                )
                 .addOnFailureListener {
-                    deviceActionError = "Could not sync privacy preference. Try again."
+                    deviceActionError = "Could not sync read-receipt preference. Try again."
+                }
+        }
+        if (field == "lastSeenVisibility") {
+            firestore.collection("user_presence").document(userId)
+                .update(
+                    mapOf(
+                        "lastSeenVisibility" to value,
+                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                    )
+                )
+                .addOnFailureListener {
+                    deviceActionError = "Could not sync last-seen preference. Try again."
                 }
         }
     }

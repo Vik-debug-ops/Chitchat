@@ -190,47 +190,39 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
   );
 });
 
-test("Public profiles allow discoverable directory query without PII", async () => {
+test("Directory profiles are public-safe while legacy public profiles are owner-only", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
   const bobDb = testEnv.authenticatedContext(BOB).firestore();
   const now = pastDate(3000);
 
+  await assertSucceeds(aliceDb.collection("directory_profiles").doc(ALICE).set({
+    userId: ALICE,
+    displayName: "Alice",
+    about: "Available",
+    avatarColor: "#008069",
+    discoverable: true,
+    updatedAt: now,
+  }));
   await assertSucceeds(
-    aliceDb.collection("public_profiles").doc(ALICE).set({
-      userId: ALICE,
-      displayName: "Alice",
-      about: "Available",
-      avatarColor: "#008069",
-      discoverable: true,
-      online: true,
-      lastSeenAt: now,
-      updatedAt: now,
-    })
+    bobDb.collection("directory_profiles").where("discoverable", "==", true).get()
   );
-
-  // Reject PII key like email inside public_profiles
   await assertFails(
-    bobDb.collection("public_profiles").doc(BOB).set({
-      userId: BOB,
-      displayName: "Bob",
-      email: "bob@example.com",
-      about: "Hey",
-      avatarColor: "#1E88E5",
-      discoverable: true,
-      online: true,
-      lastSeenAt: now,
-      updatedAt: now,
-    })
+    bobDb.collection("directory_profiles").doc(ALICE).update({ online: true, updatedAt: now })
   );
 
-  // Filtered query succeeds, unfiltered query fails
-  await assertSucceeds(
-    bobDb.collection("public_profiles").where("discoverable", "==", true).get()
-  );
-  await assertFails(bobDb.collection("public_profiles").get());
-
-  // Bob cannot mutate Alice's public profile
-  await assertFails(bobDb.collection("public_profiles").doc(ALICE).update({ online: false }));
+  await assertSucceeds(aliceDb.collection("public_profiles").doc(ALICE).set({
+    userId: ALICE,
+    displayName: "Alice",
+    about: "Available",
+    avatarColor: "#008069",
+    discoverable: true,
+    online: true,
+    lastSeenVisibility: "NOBODY",
+    lastSeenAt: now,
+    updatedAt: now,
+  }));
+  await assertFails(bobDb.collection("public_profiles").doc(ALICE).get());
+  await assertFails(bobDb.collection("public_profiles").where("discoverable", "==", true).get());
 });
 
 test("Chats and messages enforce participant isolation, replies, edits, and reactions", async () => {
@@ -749,6 +741,38 @@ test("Chat members can clean up expired messages but cannot delete unexpired mes
   const bobMessages = bobDb.collection("chats").doc(chatId).collection("messages");
   await assertSucceeds(bobMessages.doc("expired_by_alice").delete());
   await assertFails(bobMessages.doc("not_expired").delete());
+});
+
+test("Read-receipt preferences are visible only to direct chat peers", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const carolDb = testEnv.authenticatedContext(CAROL).firestore();
+  const now = pastDate(1000);
+
+  await assertSucceeds(aliceDb.collection("user_receipt_preferences").doc(ALICE).set({
+    userId: ALICE,
+    readReceiptsEnabled: false,
+    updatedAt: now,
+  }));
+  await assertFails(carolDb.collection("user_receipt_preferences").doc(ALICE).get());
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("chats").doc(CHAT_AB).set({
+      memberUids: [ALICE, BOB],
+      memberNames: { [ALICE]: "Alice", [BOB]: "Bob" },
+      memberColors: { [ALICE]: "#008069", [BOB]: "#008069" },
+      chatType: "DIRECT",
+      createdBy: ALICE,
+      lastMessageText: "",
+      lastMessageSenderId: "",
+      lastMessageType: "TEXT",
+      lastMessageAt: now,
+      unreadCounts: { [ALICE]: 0, [BOB]: 0 },
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+  await assertSucceeds(bobDb.collection("user_receipt_preferences").doc(ALICE).get());
 });
 
 test("Web pairing sessions can only be linked and revoked by their owner", async () => {

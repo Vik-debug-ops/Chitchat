@@ -34,7 +34,7 @@ exports.sendIncomingCallPush = onDocumentCreated(
     const db = getFirestore();
     const [tokensSnapshot, callerSnapshot] = await Promise.all([
       db.collection("users").doc(calleeId).collection("fcmTokens").get(),
-      db.collection("public_profiles").doc(callerId).get(),
+      db.collection("directory_profiles").doc(callerId).get(),
     ]);
     const tokens = [...new Set(tokensSnapshot.docs
       .map((doc) => doc.get("token"))

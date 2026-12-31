@@ -114,7 +114,7 @@ class MainActivity : FragmentActivity() {
 
     private fun updatePresence(isOnline: Boolean) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        FirebaseFirestore.getInstance().collection("public_profiles").document(uid)
+        FirebaseFirestore.getInstance().collection("user_presence").document(uid)
             .update(
                 mapOf(
                     "online" to isOnline,
