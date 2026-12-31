@@ -67,6 +67,26 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
     })
   );
 
+  // The explicit display-name onboarding flag is part of the validated private profile.
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE).update({
+      nameSetupComplete: false,
+      updatedAt: pastDate(700),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE).update({
+      nameSetupComplete: true,
+      updatedAt: pastDate(600),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE).update({
+      nameSetupComplete: "yes",
+      updatedAt: pastDate(550),
+    })
+  );
+
   // Owner can read and update own private profile
   await assertSucceeds(aliceDb.collection("users").doc(ALICE).get());
   await assertSucceeds(

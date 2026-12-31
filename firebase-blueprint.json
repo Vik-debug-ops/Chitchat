@@ -29,6 +29,10 @@
           "type": "string",
           "description": "Optional Google profile photo URL."
         },
+        "nameSetupComplete": {
+          "type": "boolean",
+          "description": "Whether the user has chosen and saved a ChitChat display name."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
