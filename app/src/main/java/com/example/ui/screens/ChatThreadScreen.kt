@@ -928,6 +928,7 @@ fun ChatThreadScreen(
                             UserAvatar(
                                 name = chat.titleFor(currentUserId),
                                 colorHex = chat.avatarColorFor(currentUserId),
+                                photoUrl = chat.avatarPhotoFor(currentUserId),
                                 size = 76.dp
                             )
                             Spacer(Modifier.height(10.dp))
