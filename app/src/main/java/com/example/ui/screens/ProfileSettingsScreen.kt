@@ -117,9 +117,8 @@ fun ProfileSettingsScreen(
                     linkedDevices = snapshot?.documents.orEmpty().map { document ->
                         LinkedDevice(
                             id = document.id,
-                            label = document.getString("deviceLabel")
-                                ?: document.getString("browserLabel")
-                                ?: "Web browser",
+                            label = document.getString("deviceLabel") ?: "Linked device",
+                            browser = document.getString("browserLabel") ?: "Web browser",
                             linkedAt = document.getTimestamp("linkedAt")?.toDate()?.let { date ->
                                 java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault())
                                     .format(date)
@@ -441,10 +440,16 @@ fun ProfileSettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(device.label, style = MaterialTheme.typography.titleSmall)
-                                Spacer(Modifier.height(3.dp))
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    device.browser,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     "Linked ${device.linkedAt}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -748,4 +753,9 @@ private fun CompactQrScannerDialog(
     }
 }
 
-private data class LinkedDevice(val id: String, val label: String, val linkedAt: String)
+private data class LinkedDevice(
+    val id: String,
+    val label: String,
+    val browser: String,
+    val linkedAt: String
+)
