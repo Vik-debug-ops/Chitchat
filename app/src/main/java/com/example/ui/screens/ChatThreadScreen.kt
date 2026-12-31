@@ -162,6 +162,7 @@ fun ChatThreadScreen(
     onNotify: (String) -> Unit,
     onRenameGroup: (String) -> Unit,
     onRemoveGroupMember: (String) -> Unit,
+    onDeleteGroup: () -> Unit = {},
     directoryProfiles: List<PublicProfile> = emptyList(),
     onAddGroupMembers: (List<PublicProfile>) -> Unit = {},
     modifier: Modifier = Modifier
@@ -256,6 +257,7 @@ fun ChatThreadScreen(
     }
     var showMediaSettings by remember { mutableStateOf(false) }
     var showGroupInfo by remember(chat.id) { mutableStateOf(false) }
+    var showDeleteGroupConfirmation by remember(chat.id) { mutableStateOf(false) }
     var showAddMembersDialog by remember(chat.id) { mutableStateOf(false) }
     var selectedNewMemberIds by remember(chat.id) { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -1074,6 +1076,10 @@ fun ChatThreadScreen(
                                             Text("Add or remove members")
                                         }
                                     }
+                                    Spacer(Modifier.height(12.dp))
+                                    TextButton(onClick = { showDeleteGroupConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Delete group", color = MaterialTheme.colorScheme.error)
+                                    }
                                 }
                             }
                         }
@@ -1109,6 +1115,23 @@ fun ChatThreadScreen(
                 }
             }
         }
+    }
+
+
+    if (showDeleteGroupConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteGroupConfirmation = false },
+            title = { Text("Delete this group?") },
+            text = { Text("This permanently deletes the group and its message history for every member. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteGroupConfirmation = false
+                    showGroupInfo = false
+                    onDeleteGroup()
+                }) { Text("Delete group", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteGroupConfirmation = false }) { Text("Cancel") } }
+        )
     }
 
     if (showAddMembersDialog) {

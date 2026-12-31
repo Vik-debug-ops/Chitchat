@@ -350,6 +350,7 @@ fun ChitChatApp(
                     },
                     onRenameGroup = { title -> viewModel.renameGroup(openChat, title) },
                     onRemoveGroupMember = { memberId -> viewModel.removeGroupMember(openChat, memberId) },
+                    onDeleteGroup = { viewModel.deleteGroup(openChat) },
                     directoryProfiles = directory,
                     onAddGroupMembers = { members -> viewModel.addGroupMembers(openChat, members) }
                 )
@@ -714,7 +715,8 @@ fun ChitChatApp(
                                     },
                                     onNotify = {},
                                     onRenameGroup = { title -> viewModel.renameGroup(openChat, title) },
-                                    onRemoveGroupMember = { memberId -> viewModel.removeGroupMember(openChat, memberId) }
+                                    onRemoveGroupMember = { memberId -> viewModel.removeGroupMember(openChat, memberId) },
+                                    onDeleteGroup = { viewModel.deleteGroup(openChat) }
                                 )
                             } else {
                                 Box(

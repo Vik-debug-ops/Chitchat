@@ -95,3 +95,22 @@ exports.sendIncomingCallPush = onDocumentCreated(
     logger.info("Incoming call push dispatch finished", { callId, sent, failed });
   }
 );
+
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+
+// Creator-only deletion with Admin SDK recursive deletion of nested messages.
+exports.deleteGroup = onCall({ region: "asia-south1" }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in to delete this group.");
+  const chatId = typeof request.data?.chatId === "string" ? request.data.chatId : "";
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(chatId)) throw new HttpsError("invalid-argument", "Invalid group identifier.");
+  const db = getFirestore();
+  const groupRef = db.collection("chats").doc(chatId);
+  const snapshot = await groupRef.get();
+  if (!snapshot.exists) throw new HttpsError("not-found", "This group no longer exists.");
+  if (snapshot.get("chatType") !== "GROUP") throw new HttpsError("failed-precondition", "Only groups can be deleted here.");
+  if (snapshot.get("createdBy") !== uid) throw new HttpsError("permission-denied", "Only the group creator can delete this group.");
+  await db.recursiveDelete(groupRef);
+  logger.info("Group and nested messages deleted", { chatId, actor: uid });
+  return { deleted: true };
+});

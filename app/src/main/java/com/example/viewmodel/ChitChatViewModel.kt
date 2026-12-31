@@ -310,6 +310,20 @@ class ChitChatViewModel(
         }
     }
 
+    fun deleteGroup(chat: Chat) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.deleteGroup(chat.id)
+                .onSuccess {
+                    _selectedChat.value = null
+                    _messagesState.value = UiState.Loading
+                    _snackbarMessage.tryEmit("Group and its messages deleted")
+                }
+                .onFailure { _snackbarMessage.tryEmit(it.localizedMessage ?: "Couldn't delete group") }
+            _isBusy.value = false
+        }
+    }
+
     fun removeGroupMember(chat: Chat, memberId: String) {
         viewModelScope.launch {
             repository.removeGroupMember(chat.id, memberId)
