@@ -490,6 +490,10 @@ service cloud.firestore {
             (
               get(/databases/$(database)/documents/chats/$(chatId)).data.chatType == 'GROUP' &&
               get(/databases/$(database)/documents/chats/$(chatId)).data.createdBy == request.auth.uid
+            ) ||
+            (
+              existing().expiresAt is timestamp &&
+              existing().expiresAt <= request.time
             )
           );
       }

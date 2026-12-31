@@ -694,6 +694,63 @@ test("Group creator can delete messages from every member without Cloud Function
   await assertSucceeds(messages.doc("bob_message").delete());
 });
 
+test("Chat members can clean up expired messages but cannot delete unexpired messages", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const chatId = "expiry_cleanup_chat";
+  const now = pastDate(5000);
+  const chatRef = aliceDb.collection("chats").doc(chatId);
+
+  await assertSucceeds(chatRef.set({
+    memberUids: [ALICE, BOB],
+    memberNames: { [ALICE]: "Alice", [BOB]: "Bob" },
+    memberColors: { [ALICE]: "#008069", [BOB]: "#1E88E5" },
+    chatType: "DIRECT",
+    createdBy: ALICE,
+    lastMessageText: "",
+    lastMessageSenderId: "",
+    lastMessageType: "TEXT",
+    lastMessageAt: now,
+    unreadCounts: { [ALICE]: 0, [BOB]: 0 },
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  const aliceMessages = chatRef.collection("messages");
+  await assertSucceeds(aliceMessages.doc("expired_by_alice").set({
+    chatId,
+    senderId: ALICE,
+    senderName: "Alice",
+    memberUids: [ALICE, BOB],
+    text: "Expired",
+    messageType: "TEXT",
+    readBy: [ALICE],
+    edited: false,
+    deleted: false,
+    expiresAt: pastDate(1000),
+    createdAt: now,
+    updatedAt: now,
+  }));
+  await assertSucceeds(aliceMessages.doc("not_expired").set({
+    chatId,
+    senderId: ALICE,
+    senderName: "Alice",
+    memberUids: [ALICE, BOB],
+    text: "Still visible",
+    messageType: "TEXT",
+    readBy: [ALICE],
+    edited: false,
+    deleted: false,
+    expiresAt: new Date(Date.now() + 60000),
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  const bobMessages = bobDb.collection("chats").doc(chatId).collection("messages");
+  await assertSucceeds(bobMessages.doc("expired_by_alice").delete());
+  await assertFails(bobMessages.doc("not_expired").delete());
+});
+
 test("Web pairing sessions can only be linked and revoked by their owner", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
   const bobDb = testEnv.authenticatedContext(BOB).firestore();

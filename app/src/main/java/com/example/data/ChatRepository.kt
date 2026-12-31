@@ -717,13 +717,24 @@ class ChatRepository(
                 .whereArrayContains("memberUids", uid)
                 .snapshots()
                 .map { snap ->
+                    val now = System.currentTimeMillis()
+                    val expiredDocuments = snap.documents.filter { document ->
+                        val expiresAt = document.getTimestamp("expiresAt")
+                        expiresAt != null && expiresAt.toDate().time <= now
+                    }
+                    // Spark-compatible cleanup: any current chat member may delete
+                    // a message only after its server-enforced expiry timestamp.
+                    expiredDocuments.forEach { document ->
+                        document.reference.delete()
+                    }
+
                     snap.toObjects(
                         Message::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )
                         .filterNot { message ->
                             uid in message.deletedFor ||
-                                (message.expiresAt != null && message.expiresAt.toDate().time <= System.currentTimeMillis())
+                                (message.expiresAt != null && message.expiresAt.toDate().time <= now)
                         }
                         .sortedBy {
                             it.createdAt ?: Timestamp(0, 0)
