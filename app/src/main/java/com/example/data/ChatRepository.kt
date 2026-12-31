@@ -704,7 +704,8 @@ class ChatRepository(
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     )
                         .filterNot { message ->
-                            uid in message.deletedFor
+                            uid in message.deletedFor ||
+                                (message.expiresAt != null && message.expiresAt.toDate().time <= System.currentTimeMillis())
                         }
                         .sortedBy {
                             it.createdAt ?: Timestamp(0, 0)
@@ -758,6 +759,13 @@ class ChatRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+
+            val privateSettings = db.collection("users").document(uid).get().await()
+            if (privateSettings.getBoolean("disappearingMessagesEnabled") == true) {
+                msgPayload["expiresAt"] = Timestamp(
+                    java.util.Date(System.currentTimeMillis() + 24L * 60L * 60L * 1000L)
+                )
+            }
 
             if (replyTo != null && replyTo.id.isNotBlank()) {
                 msgPayload["replyToId"] = replyTo.id.take(128)

@@ -114,6 +114,42 @@ test("Private user profile is strictly isolated to owner (PII protection)", asyn
     })
   );
 
+  // Existing message payloads may optionally carry a server-validated expiry timestamp.
+  const chatRef = aliceDb.collection("chats").doc(CHAT_AB);
+  const now = pastDate(1000);
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("chats").doc(CHAT_AB).set({
+      memberUids: [ALICE, BOB],
+      memberNames: { [ALICE]: "Alice", [BOB]: "Bob" },
+      memberColors: { [ALICE]: "#008069", [BOB]: "#008069" },
+      chatType: "DIRECT",
+      createdBy: ALICE,
+      lastMessageText: "",
+      lastMessageSenderId: "",
+      lastMessageType: "TEXT",
+      lastMessageAt: now,
+      unreadCounts: { [ALICE]: 0, [BOB]: 0 },
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+  await assertSucceeds(
+    chatRef.collection("messages").doc("expiring_message_1").set({
+      chatId: CHAT_AB,
+      senderId: ALICE,
+      senderName: "Alice",
+      memberUids: [ALICE, BOB],
+      text: "This message expires",
+      messageType: "TEXT",
+      readBy: [ALICE],
+      edited: false,
+      deleted: false,
+      expiresAt: new Date(Date.now() + 86400000),
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
   // Another user CANNOT read or update Alice's private profile (email PII!)
   await assertFails(bobDb.collection("users").doc(ALICE).get());
   await assertFails(bobDb.collection("users").doc(ALICE).update({ about: "Hacked" }));

@@ -155,6 +155,7 @@ data class Message(
     val edited: Boolean = false,
     val deleted: Boolean = false,
     val deletedFor: List<String> = emptyList(),
+    val expiresAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

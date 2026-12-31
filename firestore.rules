@@ -72,6 +72,7 @@ service cloud.firestore {
              (!('readReceiptsEnabled' in data) || data.readReceiptsEnabled is bool) &&
              (!('disappearingMessagesEnabled' in data) || data.disappearingMessagesEnabled is bool) &&
              (!('appLockEnabled' in data) || data.appLockEnabled is bool) &&
+             (!('expiresAt' in data) || data.expiresAt is timestamp) &&
              isRecentTimestamp(data.createdAt) &&
              isRecentTimestamp(data.updatedAt);
     }
@@ -445,7 +446,7 @@ service cloud.firestore {
             'text', 'messageType', 'replyToId', 'replyToText',
             'replyToSender', 'reactions', 'readBy', 'deletedFor', 'edited',
             'deleted', 'mediaPath', 'mediaName', 'mediaMimeType',
-            'mediaSize', 'createdAt', 'updatedAt'
+            'mediaSize', 'expiresAt', 'createdAt', 'updatedAt'
           ]) &&
           exists(/databases/$(database)/documents/chats/$(chatId)) &&
           (request.auth.uid in

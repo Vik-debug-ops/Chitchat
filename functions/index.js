@@ -1,6 +1,7 @@
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore");
+const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const logger = require("firebase-functions/logger");
 
@@ -114,3 +115,21 @@ exports.deleteGroup = onCall({ region: "asia-south1" }, async (request) => {
   logger.info("Group and nested messages deleted", { chatId, actor: uid });
   return { deleted: true };
 });
+
+ 
+// Remove messages whose sender enabled the 24-hour disappearing-message option.
+exports.purgeExpiredMessages = onSchedule(
+  { schedule: "every 60 minutes", timeZone: "UTC", region: "asia-south1" },
+  async () => {
+    const db = getFirestore();
+    const expired = await db.collectionGroup("messages")
+      .where("expiresAt", "<=", Timestamp.now())
+      .limit(500)
+      .get();
+    if (expired.empty) return;
+    const batch = db.batch();
+    expired.docs.forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+    logger.info("Expired messages purged", { deleted: expired.size });
+  }
+);
