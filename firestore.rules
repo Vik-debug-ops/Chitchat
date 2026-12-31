@@ -72,7 +72,6 @@ service cloud.firestore {
              (!('readReceiptsEnabled' in data) || data.readReceiptsEnabled is bool) &&
              (!('disappearingMessagesEnabled' in data) || data.disappearingMessagesEnabled is bool) &&
              (!('appLockEnabled' in data) || data.appLockEnabled is bool) &&
-             (!('expiresAt' in data) || data.expiresAt is timestamp) &&
              isRecentTimestamp(data.createdAt) &&
              isRecentTimestamp(data.updatedAt);
     }
@@ -181,6 +180,7 @@ service cloud.firestore {
              isValidBoundedUidList(data.readBy, 1, 20) &&
              data.edited is bool &&
              data.deleted is bool &&
+             (!('expiresAt' in data) || data.expiresAt is timestamp) &&
              isRecentTimestamp(data.createdAt) &&
              isRecentTimestamp(data.updatedAt);
     }
