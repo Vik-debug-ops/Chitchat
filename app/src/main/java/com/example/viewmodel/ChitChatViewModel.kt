@@ -62,7 +62,7 @@ class ChitChatViewModel(
     val chatFilter: StateFlow<ChatFilter> = _chatFilter.asStateFlow()
 
     private val favouritePreferences =
-        context.applicationContext.getSharedPreferences("chitchat_chat_preferences", Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences("chitchat_chat_preferences_$currentUserId", Context.MODE_PRIVATE)
     private val _favouriteChatIds = MutableStateFlow(
         favouritePreferences.getStringSet("favourite_chat_ids", emptySet()).orEmpty().toSet()
     )
